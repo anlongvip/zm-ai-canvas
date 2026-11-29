@@ -31,8 +31,14 @@ export function normalizeVideoResolutionValue(value: string | number | undefined
 }
 
 export function isVideoResolutionMatch(selected: string | undefined, target: string | undefined) {
-    const s = String(selected || "").trim().toLowerCase().replace(/p$/i, "");
-    const t = String(target || "").trim().toLowerCase().replace(/p$/i, "");
+    const s = String(selected || "")
+        .trim()
+        .toLowerCase()
+        .replace(/p$/i, "");
+    const t = String(target || "")
+        .trim()
+        .toLowerCase()
+        .replace(/p$/i, "");
     if (!s && !t) return true;
     if (s === t) return true;
     if ((s === "2k" || s === "1440") && (t === "2k" || t === "1440")) return true;
@@ -62,7 +68,18 @@ export function formatVideoResolutionLabel(value: string | number | undefined) {
     return normalized.replace(/^(\d+)p/i, "$1P");
 }
 
-export function videoDimensionsForRatioAndResolution(ratio: string | undefined, resolution: string | number | undefined) {
+const runningHubMegapixels = new Map<string, number>([
+    ["480", 0.5],
+    ["0.5", 0.5],
+    ["720", 0.9],
+    ["0.9", 0.9],
+    ["1.5", 1.5],
+    ["1080", 2],
+    ["2k", 2],
+    ["2.0", 2],
+]);
+
+export function videoDimensionsForRatioAndResolution(ratio: string | undefined, resolution: string | number | undefined, systemProtocol?: string) {
     const ratioMatch = String(ratio || "")
         .trim()
         .toLowerCase()
@@ -74,13 +91,26 @@ export function videoDimensionsForRatioAndResolution(ratio: string | undefined, 
     const ratioHeight = Number(ratioMatch[2]);
     if (!Number.isFinite(ratioWidth) || !Number.isFinite(ratioHeight) || ratioWidth <= 0 || ratioHeight <= 0) return undefined;
 
+    const aspect = ratioWidth / ratioHeight;
+    if (systemProtocol === "runninghub-workflow-video") {
+        const megapixels = runningHubMegapixels.get(
+            String(resolution ?? "")
+                .trim()
+                .toLowerCase()
+                .replace(/^(\d+)p$/, "$1"),
+        );
+        if (megapixels === undefined) return undefined;
+        // Node 252 budgets 1024² pixels per MP and rounds both edges to the nearest 32 pixels.
+        const pixels = megapixels * 1024 ** 2;
+        return { width: Math.round(Math.sqrt(pixels * aspect) / 32) * 32, height: Math.round(Math.sqrt(pixels / aspect) / 32) * 32 };
+    }
+
     const normalizedResolution = normalizeVideoResolution(resolution);
     if (/^\d+\.\d+$/.test(normalizedResolution)) return undefined;
     const resolutionMatch = normalizedResolution.match(/^(\d+)(?:p)?/i);
     const shortEdge = Number(resolutionMatch?.[1]);
     if (!Number.isFinite(shortEdge) || shortEdge <= 0) return undefined;
 
-    const aspect = ratioWidth / ratioHeight;
     if (aspect >= 1) return { width: evenDimension(shortEdge * aspect), height: shortEdge };
     return { width: shortEdge, height: evenDimension(shortEdge / aspect) };
 }

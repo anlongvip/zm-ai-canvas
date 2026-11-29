@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { CanvasVideoSettingsPopover } from "../src/components/canvas/canvas-video-settings-popover";
+import { VideoCapabilityPreview } from "../src/components/video-capability-options";
 import { VideoSettingsPanel } from "../src/components/video-settings-panel";
 import { canvasThemes } from "../src/lib/canvas-theme";
 import { mergeFetchedChannelModelCosts, type ChannelModelCatalogItem } from "../src/lib/channel-model-catalog";
@@ -323,6 +324,27 @@ describe("public channel model catalog", () => {
         expect(panelHtml).toContain("1920");
         expect(panelHtml).toContain("1080");
         expect(panelHtml).not.toContain("1280");
+    });
+
+    test("RunningHub admin preview and canvas keep the 1080P choice and show the system workflow dimensions", () => {
+        const workflow = { ...omniCatalog, id: "2112923637551575042" };
+        const config = configForCatalog([workflow], { size: "16:9", vquality: "1080p" });
+        const channel = config.channels[0]!;
+        const cost = channel.modelCosts![0]!;
+        cost.protocol = "runninghub-workflow-video";
+        const profile = cost.capabilityConfig!.video!;
+        profile.resolutions = ["720p", "1080p"];
+        profile.defaultResolution = "1080p";
+        const panel = () => renderToStaticMarkup(React.createElement(VideoSettingsPanel, { config, onConfigChange: () => undefined, theme: canvasThemes.dark }));
+        expect(panel()).toContain(">1080<");
+        channel.scope = "system";
+        const preview = renderToStaticMarkup(React.createElement(VideoCapabilityPreview, { profile, model: workflow.id, protocol: cost.protocol }));
+        for (const html of [preview, panel()]) {
+            expect(html).toContain(">1080P</button>");
+            expect(html).toContain(">1920<");
+            expect(html).toContain(">1088<");
+            expect(html).not.toContain(">1080<");
+        }
     });
 
     test("shows the public display name in channel model settings instead of only the internal ID", () => {

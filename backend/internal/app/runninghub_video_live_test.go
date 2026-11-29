@@ -35,7 +35,7 @@ func TestRunningHubLiveVideo(t *testing.T) {
 				t.Fatal("invalid RUNNINGHUB_LIVE_SECONDS")
 			}
 		}
-		inputs := runninghub.VideoInputs{Prompt: firstNonEmpty(os.Getenv("RUNNINGHUB_LIVE_PROMPT"), "A blue ceramic sphere rotates slowly on a white table, static camera."), Duration: duration, AspectRatio: "16:9", Megapixels: 0.5}
+		inputs := runninghub.VideoInputs{Prompt: firstNonEmpty(os.Getenv("RUNNINGHUB_LIVE_PROMPT"), "A blue ceramic sphere rotates slowly on a white table, static camera."), Duration: duration, AspectRatio: "16:9", Resolution: "0.5"}
 		for _, group := range []struct {
 			env, mime string
 			files     *[]string

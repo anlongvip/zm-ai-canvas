@@ -260,6 +260,7 @@ export function VideoCapabilityPreview({ profile, model, protocol }: { profile: 
                 <VideoProfileControls
                     profile={preview}
                     protocol={protocol}
+                    systemChannel
                     config={{ size: preview.defaultRatio, vquality: preview.defaultResolution, videoSeconds: String(preview.duration.default) }}
                     theme={theme}
                     className="space-y-3"

@@ -101,6 +101,8 @@ func newRunningHubEntryFixture(t *testing.T, tier string) *runningHubEntryFixtur
 	t.Cleanup(server.Close)
 	profile := DefaultModelCapabilityConfigForModel(string(model.ChannelInterfaceRunningHubVideo), runninghub.WorkflowID)
 	profile.Video.ExecutionTier = tier
+	profile.Video.Resolutions = []string{"480p", "720p", "1080p"}
+	profile.Video.DefaultResolution = "720p"
 	profile.Video.References.MaxImages = 1
 	encoded := mustEncodeModelCapabilityConfig(t, profile)
 	if err := db.Model(&model.ModelChannel{}).Where("id = ?", "channel").Updates(map[string]any{"base_url": server.URL, "api_key": "entry-test-key"}).Error; err != nil {
@@ -109,7 +111,7 @@ func newRunningHubEntryFixture(t *testing.T, tier string) *runningHubEntryFixtur
 	for _, row := range []any{
 		&model.SystemSetting{Key: featureAvailabilitySettingKey, ValueJSON: `{"videoWorkbenchEnabled":true}`},
 		&model.ChannelModel{ID: "rh-entry-model", ChannelID: "channel", ModelKey: runninghub.WorkflowID, Capability: "video", Protocol: model.ChannelInterfaceRunningHubVideo, Enabled: true, CapabilityConfigJSON: encoded, BillingMode: "fixed_request", PriceConfigured: true, UnitPriceMicrocredits: f.sale},
-		&model.ChannelModelPriceTier{ID: "rh-entry-price", ChannelModelID: "rh-entry-model", SelectorKey: "{}", SelectorJSON: "{}", BillingMode: "fixed_request", UnitPriceMicrocredits: f.sale, PriceConfigured: true, Enabled: true,
+		&model.ChannelModelPriceTier{ID: "rh-entry-price", ChannelModelID: "rh-entry-model", Resolution: "1080p", SelectorKey: `{"vquality":"1080p"}`, SelectorJSON: `{"vquality":"1080p"}`, BillingMode: "fixed_request", UnitPriceMicrocredits: f.sale, PriceConfigured: true, Enabled: true,
 			CostPricing: model.CreditCostPricing{Configured: true, UnitPriceMicrocredits: f.cost}},
 	} {
 		if err := db.Create(row).Error; err != nil {
@@ -132,7 +134,7 @@ func (f *runningHubEntryFixture) canvasRequest() CreateTaskRequest {
 	// These client values deliberately disagree with the stored admin profile.
 	return CreateTaskRequest{Type: "canvas_video", Prompt: "A blue sphere rotates", Model: runninghub.WorkflowID, Input: map[string]any{
 		"mode": "video", "metadata": map[string]any{"source": "canvas", "nodeId": "video-node"}, "prompt": "A blue sphere rotates",
-		"config": map[string]any{"channelId": "channel", "model": runninghub.WorkflowID, "videoSeconds": "5", "size": "16:9", "vquality": "0.9",
+		"config": map[string]any{"channelId": "channel", "model": runninghub.WorkflowID, "videoSeconds": "5", "size": "16:9", "vquality": "1080p",
 			"capabilityConfig": map[string]any{"version": 1, "video": map[string]any{"executionTier": "standard", "references": map[string]any{"maxImages": 999}}}},
 		"referenceImages": []any{map[string]any{"resourceId": f.image.ID, "storageKey": "resource:" + f.image.ID, "role": "reference_image"}},
 	}}
@@ -174,7 +176,7 @@ func (f *runningHubEntryFixture) assertCompleted(t *testing.T, id, tier string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.Status != model.BillingStatusSettled || order.BillingMode != "fixed_request" || order.Quantity != 1 || order.CostQuantity != 82 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
+	if order.Status != model.BillingStatusSettled || order.BillingMode != "fixed_request" || order.PriceTierID != "rh-entry-price" || order.Quantity != 1 || order.CostQuantity != 82 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
 		t.Fatalf("entry bypassed runtime settlement: %#v %#v", order, account)
 	}
 	cost, err := billingCreditCost(*order)
@@ -194,7 +196,7 @@ func (f *runningHubEntryFixture) assertCompleted(t *testing.T, id, tier string) 
 	for _, node := range f.submits[0].NodeInfoList {
 		values[node.NodeID+"."+node.FieldName] = node.FieldValue
 	}
-	if values["51.image"] != "openapi/reference.png" || values["252.megapixels"] != "0.9" || values["259.value"] != float64(5) {
+	if values["51.image"] != "openapi/reference.png" || values["252.megapixels"] != "2.0" || values["259.value"] != float64(5) {
 		t.Fatalf("entry lost hydrated reference or screen options: %#v", values)
 	}
 	if len(f.paths) != 4 || f.paths[0] != "/openapi/v2/media/upload/binary" || f.paths[1] != runninghub.SubmitPath(runninghub.WorkflowID) || f.paths[2] != runninghub.QueryPath || f.paths[3] != "/output.mp4" {
@@ -206,7 +208,7 @@ func (f *runningHubEntryFixture) assertCompleted(t *testing.T, id, tier string) 
 func TestRunningHubEntryIntegrationWorkbench(t *testing.T) {
 	f := newRunningHubEntryFixture(t, "plus")
 	task, err := f.s.CreateWorkbenchTask("user", WorkbenchTaskInput{Kind: WorkbenchKindVideo, Prompt: "A blue sphere rotates", Model: runninghub.WorkflowID, ChannelID: "channel",
-		Parameters: map[string]any{"seconds": 5, "ratio": "16:9", "resolution": "0.9"}, References: []workbench.TaskReference{{ResourceID: f.image.ID, Kind: "image", Role: "reference"}}}, "entry-trace", "entry-request")
+		Parameters: map[string]any{"seconds": 5, "ratio": "16:9", "resolution": "1080p"}, References: []workbench.TaskReference{{ResourceID: f.image.ID, Kind: "image", Role: "reference"}}}, "entry-trace", "entry-request")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +352,7 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 	f := newRunningHubEntryFixture(t, "plus")
 	settings := parseDramaSettings("{}")
 	settings.Models.Video = DramaModelChoice{ChannelID: "channel", ModelKey: runninghub.WorkflowID}
-	settings.AspectRatio, settings.VideoResolution, settings.VideoContinuity = "16:9", "0.9", DramaContinuityParallel
+	settings.AspectRatio, settings.VideoResolution, settings.VideoContinuity = "16:9", "1080p", DramaContinuityParallel
 	settings.MediaMode, settings.ReviewMode, settings.Concurrency = DramaMediaAuto, DramaReviewAuto, 1
 	settingsJSON, err := json.Marshal(settings)
 	if err != nil {

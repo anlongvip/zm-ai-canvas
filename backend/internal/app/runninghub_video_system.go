@@ -52,10 +52,6 @@ func (s *Service) runRunningHubSystemVideoWithPolicy(ctx context.Context, input 
 	if err != nil {
 		return nil, errors.New("RunningHub 视频时长必须为整数秒")
 	}
-	megapixels, err := runningHubResolutionMegapixels(input.Config.VQuality)
-	if err != nil {
-		return nil, err
-	}
 	instance := "default"
 	if input.VideoCapability != nil {
 		instance, err = runningHubInstanceType(input.VideoCapability.ExecutionTier)
@@ -67,7 +63,7 @@ func (s *Service) runRunningHubSystemVideoWithPolicy(ctx context.Context, input 
 		Prompt:      input.Prompt,
 		Duration:    duration,
 		AspectRatio: firstNonEmpty(input.Config.Size, "16:9"),
-		Megapixels:  megapixels,
+		Resolution:  input.Config.VQuality,
 	}
 	// Validate scalar options and reference counts before any upload side effect.
 	if len(input.ReferenceImages) > 9 || len(input.ReferenceVideos) > 3 || len(input.ReferenceAudios) > 3 {
@@ -262,20 +258,6 @@ func runningHubSystemJSON(ctx context.Context, config providerConfig, endpoint s
 		return fmt.Errorf("RunningHub 响应解析失败：%w", err)
 	}
 	return nil
-}
-
-func runningHubResolutionMegapixels(value string) (float64, error) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "480p", "0.5":
-		return 0.5, nil
-	case "1080p", "1.5":
-		return 1.5, nil
-	case "2k", "2.0":
-		return 2.0, nil
-	case "", "720", "720p", "0.9":
-		return 0.9, nil
-	}
-	return 0, errors.New("RunningHub 视频分辨率不受当前工作流支持")
 }
 
 func runningHubInstanceType(value string) (string, error) {

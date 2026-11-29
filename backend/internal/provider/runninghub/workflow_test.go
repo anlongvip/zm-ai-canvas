@@ -8,7 +8,7 @@ import (
 )
 
 func TestBuildVideoInputsDurationLimit(t *testing.T) {
-	input := VideoInputs{Prompt: "test", Duration: 15, AspectRatio: "16:9", Megapixels: 0.9}
+	input := VideoInputs{Prompt: "test", Duration: 15, AspectRatio: "16:9", Resolution: "0.9"}
 	nodes, err := BuildVideoInputs(input)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestValidateResponseRequiresResultOnSuccess(t *testing.T) {
 }
 
 func TestBuildVideoInputsUsesCurrentWorkflowNodes(t *testing.T) {
-	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "  a cinematic shot  ", Duration: 5, AspectRatio: "16:9 (Widescreen)", Megapixels: 0.9})
+	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "  a cinematic shot  ", Duration: 5, AspectRatio: "16:9 (Widescreen)", Resolution: "720p"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestBuildVideoInputsUsesCurrentWorkflowNodes(t *testing.T) {
 }
 
 func TestBuildVideoInputsPreservesReferenceOrderAndClearsUnusedMedia(t *testing.T) {
-	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "use @image1 then @image2", Duration: 6, AspectRatio: "16:9", Megapixels: 0.9,
+	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "use @image1 then @image2", Duration: 6, AspectRatio: "16:9", Resolution: "0.9",
 		Images: []string{"openapi/first.png", "openapi/second.png"}, Videos: []string{"openapi/clip.mp4"}, Audios: []string{"openapi/sound.wav"}})
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestBuildVideoInputsRejectsInvalidReferences(t *testing.T) {
 		{name: "empty upload name", images: []string{" "}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 6, AspectRatio: "16:9", Megapixels: 0.9, Images: test.images, Videos: test.videos, Audios: test.audios})
+			_, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 6, AspectRatio: "16:9", Resolution: "0.9", Images: test.images, Videos: test.videos, Audios: test.audios})
 			if err == nil {
 				t.Fatal("expected invalid references to fail")
 			}
@@ -151,12 +151,15 @@ func TestBuildVideoInputsRejectsInvalidReferences(t *testing.T) {
 }
 
 func TestRequestShapesMatchRunningHubV2(t *testing.T) {
-	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 5, AspectRatio: "16:9", Megapixels: 0.9})
+	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 5, AspectRatio: "16:9", Resolution: "1080"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if inputs[2].FieldValue != "16:9 (Widescreen)" {
 		t.Fatalf("aspect ratio must use the workflow enum: %v", inputs[2].FieldValue)
+	}
+	if inputs[3] != (NodeInput{NodeID: "252", FieldName: "megapixels", FieldValue: "2.0"}) {
+		t.Fatalf("1080 must submit the 2.0 MP workflow value: %#v", inputs[3])
 	}
 	submit, err := json.Marshal(NewSubmitRequest(inputs, "default"))
 	if err != nil {

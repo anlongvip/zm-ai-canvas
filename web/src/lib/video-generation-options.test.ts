@@ -11,6 +11,22 @@ test("workflow megapixel tiers survive selection without becoming pixel dimensio
     }
 });
 
+test("RunningHub system previews match node 252's resolution table", () => {
+    const protocol = "runninghub-workflow-video";
+    for (const [tier, width, height] of [
+        ["480p", 960, 544],
+        ["720p", 1280, 736],
+        ["1.5", 1664, 928],
+        ["1080P", 1920, 1088],
+        ["2.0", 1920, 1088],
+    ] as const) {
+        assert.deepEqual(videoDimensionsForRatioAndResolution("16:9", tier, protocol), { width, height });
+        assert.deepEqual(videoDimensionsForRatioAndResolution("9:16", tier, protocol), { width: height, height: width });
+    }
+    assert.equal(videoDimensionsForRatioAndResolution("adaptive", "1080p", protocol), undefined);
+    assert.equal(videoDimensionsForRatioAndResolution("16:9", "4k", protocol), undefined);
+});
+
 test("pixel presets and opaque channel enums keep their existing meaning", () => {
     for (const [value, normalized, label] of [
         ["480p", "480", "480P"],

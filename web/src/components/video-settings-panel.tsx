@@ -42,7 +42,8 @@ function VideoSettingsControls({ config, operation, onConfigChange, theme, showT
     const modelProfile = modelCapabilityConfigFor(config, config.model).video!;
     const profile = operation ? videoProfileForOperation(modelProfile, operation) : modelProfile;
     const priceTiers = modelPriceTiers(config);
-    if (resolveModelRequestConfig(config, config.model).interfaceType === "volcengine-jimeng-video") {
+    const requestConfig = resolveModelRequestConfig(config, config.model);
+    if (requestConfig.interfaceType === "volcengine-jimeng-video") {
         return <JiMengVideoSettingsPanel config={config} profile={profile} priceTiers={priceTiers} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} />;
     }
     if (isSeedanceVideoConfig(config)) {
@@ -50,7 +51,17 @@ function VideoSettingsControls({ config, operation, onConfigChange, theme, showT
     }
 
     return (
-        <VideoProfileControls profile={profile} config={config} protocol={resolveModelRequestConfig(config, config.model).interfaceType} priceTiers={priceTiers} theme={theme} onConfigChange={onConfigChange} showTitle={showTitle} className={className} />
+        <VideoProfileControls
+            profile={profile}
+            config={config}
+            protocol={requestConfig.interfaceType}
+            systemChannel={Boolean(requestConfig.channelId)}
+            priceTiers={priceTiers}
+            theme={theme}
+            onConfigChange={onConfigChange}
+            showTitle={showTitle}
+            className={className}
+        />
     );
 }
 
@@ -58,6 +69,7 @@ export function VideoProfileControls({
     profile,
     config,
     protocol,
+    systemChannel,
     priceTiers = [],
     theme,
     onConfigChange,
@@ -67,10 +79,11 @@ export function VideoProfileControls({
     profile: VideoCapabilityConfig;
     config: Partial<Pick<AiConfig, "size" | "vquality" | "videoSeconds" | "videoGenerateAudio" | "videoWatermark">>;
     protocol?: string;
+    systemChannel?: boolean;
     priceTiers?: ReturnType<typeof modelPriceTiers>;
 }) {
     const { seconds, resolution, ratio } = preserveVideoSettings(profile, { seconds: config.videoSeconds, resolution: config.vquality, ratio: config.size }, protocol);
-    const dimensions = resolution === "auto" ? undefined : videoDimensionsForRatioAndResolution(ratio, resolution);
+    const dimensions = resolution === "auto" ? undefined : videoDimensionsForRatioAndResolution(ratio, resolution, systemChannel ? protocol : undefined);
     const sizeSupported = profile.ratios.length > 0;
     const configuredResolutions = profile.resolutions.map((value) => ({ value, label: formatVideoResolutionLabel(value) }));
     const generateAudio = boolConfig(config.videoGenerateAudio, profile.generateAudio.default);
@@ -98,7 +111,7 @@ export function VideoProfileControls({
                     </SettingGroup>
                 ) : null}
                 {sizeSupported ? (
-                    <SettingGroup title="尺寸" color={theme.node.muted}>
+                    <SettingGroup title={systemChannel && protocol === "runninghub-workflow-video" ? "预计尺寸" : "尺寸"} color={theme.node.muted}>
                         {dimensions ? (
                             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                                 <DimensionValue prefix="W" value={dimensions.width} theme={theme} />

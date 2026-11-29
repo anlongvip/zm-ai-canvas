@@ -1023,7 +1023,7 @@ Agent 已不再注入、召回或写入下列经验条目，记忆设置页只�
 
 `GET /api/admin/channels` 及渠道创建、更新、复制响应中的 `baseUrl` 为管理员可编辑的真实上游地址，`apiKey` 为空，使用 `hasApiKey` / `hasSecretKey` 表示凭证配置状态。前台渠道投影继续返回登录态系统中转地址，不公开上游凭证。后台模型测试按所选协议执行；RunningHub 工作流使用工作流提交和查询接口，不调用通用 `/videos`，错误响应不包含上游原始正文。
 
-RunningHub H3 系统视频仅使用 Standard（24G，`instanceType=default`），时长 1–15 秒，分辨率独立选择。服务端读取管理员配置，已有 Plus、Ultra 配置也按 Standard 提交；上传参考素材与提交使用同一服务端 Key。
+RunningHub H3 系统视频仅使用 Standard（24G，`instanceType=default`），时长 1–15 秒。销售规格 `vquality=1080p` 在报价和订单中保留原值；提交上游时，`nodeInfoList` 对应项为 `{"nodeId":"252","fieldName":"megapixels","fieldValue":"2.0"}`。显式 `vquality=1.5` 仍传 `"1.5"`。服务端读取管理员配置，已有 Plus、Ultra 配置也按 Standard 提交；上传参考素材与提交使用同一服务端 Key。
 
 新任务仅接受正数按次售价（`fixed_request`）。提交上游前冻结所选规格的完整售价；未配置、仍按秒计价、售价为零或余额不足时不提交。成功后按订单中的固定售价收款；已配置的上游成本按 `usage.taskCostTime` 实际运行秒数核算，`consumeCoins` / `consumeMoney` 保留作审计。变更前已创建的按秒订单仍按原快照和实际运行时间结算。取消需查询确认终态；状态未知或费用无法核实时转待核对，恢复时只查询既有上游任务。
 

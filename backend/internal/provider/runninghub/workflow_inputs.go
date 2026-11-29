@@ -2,8 +2,6 @@ package runninghub
 
 import (
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 )
 
@@ -11,7 +9,7 @@ type VideoInputs struct {
 	Prompt      string
 	Duration    int
 	AspectRatio string
-	Megapixels  float64
+	Resolution  string
 	Images      []string
 	Videos      []string
 	Audios      []string
@@ -43,14 +41,15 @@ func BuildVideoInputs(input VideoInputs) ([]NodeInput, error) {
 	if !validRatio {
 		return nil, fmt.Errorf("视频画幅不受当前工作流支持")
 	}
-	if input.Megapixels <= 0 || math.IsNaN(input.Megapixels) || math.IsInf(input.Megapixels, 0) {
-		return nil, fmt.Errorf("视频分辨率必须大于 0")
+	megapixels, err := workflowMegapixels(input.Resolution)
+	if err != nil {
+		return nil, err
 	}
 	inputs := []NodeInput{
 		{NodeID: "263", FieldName: "text", FieldValue: prompt},
 		{NodeID: "259", FieldName: "value", FieldValue: input.Duration},
 		{NodeID: "252", FieldName: "aspect_ratio", FieldValue: ratio},
-		{NodeID: "252", FieldName: "megapixels", FieldValue: strconv.FormatFloat(input.Megapixels, 'f', -1, 64)},
+		{NodeID: "252", FieldName: "megapixels", FieldValue: megapixels},
 	}
 	// Slot order follows the links into MiniMaxH3ReferenceToVideo node 265,
 	// rather than the numeric order of loader nodes in the exported graph.
@@ -81,4 +80,20 @@ func BuildVideoInputs(input VideoInputs) ([]NodeInput, error) {
 		}
 	}
 	return inputs, nil
+}
+
+// The sale tier stays on the task and bill; only node 252 uses the workflow's decimal strings.
+func workflowMegapixels(resolution string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(resolution)) {
+	case "480", "480p", "0.5":
+		return "0.5", nil
+	case "", "720", "720p", "0.9":
+		return "0.9", nil
+	case "1.5":
+		return "1.5", nil
+	case "1080", "1080p", "2k", "2.0":
+		return "2.0", nil
+	default:
+		return "", fmt.Errorf("RunningHub 视频分辨率不受当前工作流支持")
+	}
 }
