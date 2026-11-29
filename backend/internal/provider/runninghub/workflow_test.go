@@ -108,6 +108,19 @@ func TestBuildVideoInputsUsesCurrentWorkflowNodes(t *testing.T) {
 	}
 }
 
+func TestBuildVideoInputsUsesPublicResolutionMapping(t *testing.T) {
+	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 5, AspectRatio: "16:9", Resolution: "480p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inputs[3] != (NodeInput{NodeID: "252", FieldName: "megapixels", FieldValue: "0.4"}) {
+		t.Fatalf("480p must submit the 0.4 MP workflow value: %#v", inputs[3])
+	}
+	if _, err := BuildVideoInputs(VideoInputs{Prompt: "shot", Duration: 5, AspectRatio: "16:9", Resolution: "1.5"}); err == nil {
+		t.Fatal("the removed 1.5 MP public tier was accepted")
+	}
+}
+
 func TestBuildVideoInputsPreservesReferenceOrderAndClearsUnusedMedia(t *testing.T) {
 	inputs, err := BuildVideoInputs(VideoInputs{Prompt: "use @image1 then @image2", Duration: 6, AspectRatio: "16:9", Resolution: "0.9",
 		Images: []string{"openapi/first.png", "openapi/second.png"}, Videos: []string{"openapi/clip.mp4"}, Audios: []string{"openapi/sound.wav"}})

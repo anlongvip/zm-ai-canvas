@@ -217,12 +217,14 @@ export function VideoCapabilityOptions({
     preset,
     output,
     disabled,
+    resolutionDisabled = false,
     update,
 }: {
     profile: VideoCapabilityConfig;
     preset?: VideoCapabilityConfig;
     output?: VideoOutputLimit;
     disabled: boolean;
+    resolutionDisabled?: boolean;
     update: (patch: Partial<VideoCapabilityConfig>) => void;
 }) {
     const allowedRatios = profile.modeLimits && [...new Set(Object.values(profile.modeLimits).flatMap((limit) => limit.ratios))];
@@ -245,7 +247,7 @@ export function VideoCapabilityOptions({
                 selected={profile.defaultResolution}
                 suggestions={preset?.resolutions ?? VIDEO_RESOLUTION_CAPABILITY_OPTIONS}
                 choices={output?.resolutions}
-                disabled={disabled}
+                disabled={disabled || resolutionDisabled}
                 onChange={(resolutions, defaultResolution) => update({ resolutions, defaultResolution })}
             />
         </div>

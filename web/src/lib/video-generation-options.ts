@@ -26,6 +26,31 @@ export function normalizeVideoResolution(value: string | number | undefined) {
     return raw;
 }
 
+export function runningHubVideoResolution(value: string | number | undefined) {
+    const token = String(value ?? "")
+        .trim()
+        .toLowerCase();
+    switch (token) {
+        case "480":
+        case "480p":
+        case "0.4":
+        case "0.5":
+        case "low":
+            return "480p";
+        case "720":
+        case "720p":
+        case "0.9":
+            return "720p";
+        case "1080":
+        case "1080p":
+        case "2k":
+        case "2.0":
+            return "1080p";
+        default:
+            return "";
+    }
+}
+
 export function normalizeVideoResolutionValue(value: string | number | undefined): string {
     return normalizeVideoResolution(value) || "720";
 }
@@ -69,14 +94,9 @@ export function formatVideoResolutionLabel(value: string | number | undefined) {
 }
 
 const runningHubMegapixels = new Map<string, number>([
-    ["480", 0.5],
-    ["0.5", 0.5],
-    ["720", 0.9],
-    ["0.9", 0.9],
-    ["1.5", 1.5],
-    ["1080", 2],
-    ["2k", 2],
-    ["2.0", 2],
+    ["480p", 0.4],
+    ["720p", 0.9],
+    ["1080p", 2],
 ]);
 
 export function videoDimensionsForRatioAndResolution(ratio: string | undefined, resolution: string | number | undefined, systemProtocol?: string) {
@@ -93,12 +113,7 @@ export function videoDimensionsForRatioAndResolution(ratio: string | undefined, 
 
     const aspect = ratioWidth / ratioHeight;
     if (systemProtocol === "runninghub-workflow-video") {
-        const megapixels = runningHubMegapixels.get(
-            String(resolution ?? "")
-                .trim()
-                .toLowerCase()
-                .replace(/^(\d+)p$/, "$1"),
-        );
+        const megapixels = runningHubMegapixels.get(runningHubVideoResolution(resolution));
         if (megapixels === undefined) return undefined;
         // Node 252 budgets 1024² pixels per MP and rounds both edges to the nearest 32 pixels.
         const pixels = megapixels * 1024 ** 2;

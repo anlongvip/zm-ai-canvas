@@ -181,6 +181,16 @@ func publicLogicalModelPriceTiers(cached cachedLogicalModel) []PublicLogicalMode
 				continue
 			}
 			selector := skuSelectorForTier(tier)
+			normalizeRunningHubVideoPriceSelector(route.ChannelModel.Protocol, selector)
+			if route.ChannelModel.Protocol == model.ChannelInterfaceRunningHubVideo {
+				resolution := selector["vquality"]
+				if resolution == "" {
+					resolution = normalizeChannelModelTierResolutionForProtocol(tier.Resolution, string(route.ChannelModel.Protocol))
+				}
+				if !isSupportedRunningHubVideoResolution(resolution) {
+					continue
+				}
+			}
 			if parameters := route.CapabilitySpec.ImageParameters; parameters != nil {
 				selector = model.DecodeSKUSelector(tier.SelectorJSON)
 				if validateImageParameterPriceSelector(parameters, selector) != nil {
@@ -203,7 +213,11 @@ func publicLogicalModelPriceTiers(cached cachedLogicalModel) []PublicLogicalMode
 				continue
 			}
 			seen[key] = true
-			result = append(result, PublicLogicalModelPriceTier{ImagePricing: tier.ImagePricing, Selector: selector, Resolution: normalizeChannelModelTierResolution(tier.Resolution), VideoSeconds: tier.VideoSeconds, BillingMode: tier.BillingMode, UnitPriceMicrocredits: tier.UnitPriceMicrocredits, InputTokenPriceMicrocredits: tier.InputTokenPriceMicrocredits, OutputTokenPriceMicrocredits: tier.OutputTokenPriceMicrocredits, CachedTokenPriceMicrocredits: tier.CachedTokenPriceMicrocredits, CacheWriteTokenPriceMicrocredits: tier.CacheWriteTokenPriceMicrocredits})
+			resolution := normalizeChannelModelTierResolutionForProtocol(tier.Resolution, string(route.ChannelModel.Protocol))
+			if route.ChannelModel.Protocol == model.ChannelInterfaceRunningHubVideo && selector["vquality"] != "" {
+				resolution = selector["vquality"]
+			}
+			result = append(result, PublicLogicalModelPriceTier{ImagePricing: tier.ImagePricing, Selector: selector, Resolution: resolution, VideoSeconds: tier.VideoSeconds, BillingMode: tier.BillingMode, UnitPriceMicrocredits: tier.UnitPriceMicrocredits, InputTokenPriceMicrocredits: tier.InputTokenPriceMicrocredits, OutputTokenPriceMicrocredits: tier.OutputTokenPriceMicrocredits, CachedTokenPriceMicrocredits: tier.CachedTokenPriceMicrocredits, CacheWriteTokenPriceMicrocredits: tier.CacheWriteTokenPriceMicrocredits})
 		}
 	}
 	return result

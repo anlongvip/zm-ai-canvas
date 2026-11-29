@@ -7,7 +7,7 @@ import { ImageSettingsTheme } from "@/components/image-settings-panel";
 import { boolConfig, isSeedanceFastModel, isSeedanceVideoConfig, normalizeSeedanceDuration, normalizeSeedanceRatio, normalizeSeedanceResolution, seedanceRatioOptions } from "@/lib/seedance-video";
 import { isVolcengineArkVideoProtocol } from "@/lib/model-protocols";
 import { type CanvasTheme } from "@/lib/canvas-theme";
-import { formatVideoResolutionLabel, isVideoResolutionMatch, normalizeVideoDuration, videoDimensionsForRatioAndResolution, videoResolutionComparisonKey, VIDEO_DURATION_MIN } from "@/lib/video-generation-options";
+import { formatVideoResolutionLabel, isVideoResolutionMatch, normalizeVideoDuration, runningHubVideoResolution, videoDimensionsForRatioAndResolution, videoResolutionComparisonKey, VIDEO_DURATION_MIN } from "@/lib/video-generation-options";
 import { modelCapabilityConfigFor, resolveVideoRatioValue, resolveVideoResolutionValue, videoDurationOptions, videoProfileForOperation, type VideoCapabilityConfig } from "@/lib/model-capabilities";
 import { modelOptionName, resolveModelChannel, resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
 
@@ -100,7 +100,7 @@ export function VideoProfileControls({
                                 <OptionPill
                                     key={item.value}
                                     selected={isVideoResolutionMatch(resolution, item.value)}
-                                    disabled={!hasPriceTierForVideoSelection(priceTiers, item.value, Number(seconds))}
+                                    disabled={!hasPriceTierForVideoSelection(priceTiers, item.value, Number(seconds), protocol)}
                                     theme={theme}
                                     onClick={() => onConfigChange("vquality", item.value)}
                                 >
@@ -138,7 +138,13 @@ export function VideoProfileControls({
                     </SettingGroup>
                 ) : null}
                 <SettingGroup title="秒数" color={theme.node.muted}>
-                    <VideoDurationControl profile={profile} value={Number(seconds)} theme={theme} disabled={(value) => !hasPriceTierForVideoSelection(priceTiers, resolution, value)} onChange={(value) => onConfigChange("videoSeconds", String(value))} />
+                    <VideoDurationControl
+                        profile={profile}
+                        value={Number(seconds)}
+                        theme={theme}
+                        disabled={(value) => !hasPriceTierForVideoSelection(priceTiers, resolution, value, protocol)}
+                        onChange={(value) => onConfigChange("videoSeconds", String(value))}
+                    />
                 </SettingGroup>
                 {profile.generateAudio.supported || profile.watermark.supported ? (
                     <SettingGroup title="输出" color={theme.node.muted}>
@@ -377,19 +383,19 @@ function modelPriceTiers(config: AiConfig) {
     return cost?.logicalPriceTiers || [];
 }
 
-function hasPriceTierForVideoSelection(tiers: ReturnType<typeof modelPriceTiers>, resolution: string, seconds: number) {
+function hasPriceTierForVideoSelection(tiers: ReturnType<typeof modelPriceTiers>, resolution: string, seconds: number, protocol?: string) {
     if (!tiers.length) return true;
-    const normalizedResolution = normalizeTierResolution(resolution);
+    const normalizedResolution = normalizeTierResolution(resolution, protocol);
     return tiers.some((tier) => {
         const selector = tier.selector || {};
         const tierResolution = selector.vquality || tier.resolution;
         const tierSeconds = selector.videoSeconds ? Number(selector.videoSeconds) : tier.videoSeconds;
-        return (tierResolution === "*" || !tierResolution || normalizeTierResolution(tierResolution) === normalizedResolution) && (!tierSeconds || tierSeconds === seconds);
+        return (tierResolution === "*" || !tierResolution || normalizeTierResolution(tierResolution, protocol) === normalizedResolution) && (!tierSeconds || tierSeconds === seconds);
     });
 }
 
-function normalizeTierResolution(value: string) {
-    return videoResolutionComparisonKey(value);
+function normalizeTierResolution(value: string, protocol?: string) {
+    return videoResolutionComparisonKey(protocol === "runninghub-workflow-video" ? runningHubVideoResolution(value) || value : value);
 }
 
 function DurationRangeControl({ value, min, max, step, theme, onChange }: { value: number; min: number; max: number; step: number; theme: CanvasTheme; onChange: (value: number) => void }) {

@@ -203,7 +203,9 @@ export function ChannelModelEditor({
         if (!values) return;
         const upstreamModel = values.providerModelKey?.trim() || values.modelKey.trim();
         const capabilityConfig =
-            values.capability === "text" || values.capability === "image" || values.capability === "video" ? normalizeModelCapabilityConfig(values.capabilityConfig || defaultModelCapabilityConfig(values.protocol, upstreamModel)) : undefined;
+            values.capability === "text" || values.capability === "image" || values.capability === "video"
+                ? normalizeModelCapabilityConfig(values.capabilityConfig || defaultModelCapabilityConfig(values.protocol, upstreamModel), values.protocol)
+                : undefined;
         busyRef.current = true;
         setSaving(true);
         try {
@@ -249,7 +251,9 @@ export function ChannelModelEditor({
         if (!values) return;
         const upstreamModel = values.providerModelKey?.trim() || values.modelKey.trim();
         const capabilityConfig =
-            values.capability === "text" || values.capability === "image" || values.capability === "video" ? normalizeModelCapabilityConfig(values.capabilityConfig || defaultModelCapabilityConfig(values.protocol, upstreamModel)) : undefined;
+            values.capability === "text" || values.capability === "image" || values.capability === "video"
+                ? normalizeModelCapabilityConfig(values.capabilityConfig || defaultModelCapabilityConfig(values.protocol, upstreamModel), values.protocol)
+                : undefined;
         busyRef.current = true;
         setTesting(true);
         try {

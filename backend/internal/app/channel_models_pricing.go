@@ -57,12 +57,12 @@ func validateChannelModelTierCapabilities(tiers []model.ChannelModelPriceTier, r
 	}
 	resolutionSupported := make(map[string]bool, len(config.Video.Resolutions))
 	for _, resolution := range config.Video.Resolutions {
-		resolutionSupported[normalizeChannelModelTierResolution(resolution)] = true
+		resolutionSupported[normalizeChannelModelTierResolutionForProtocol(resolution, protocol)] = true
 	}
 	// Keep preset prices when narrowing the selected list; tasks use only selected values.
 	if config.Video.FixedScreenSpec != nil {
 		for _, resolution := range config.Video.FixedScreenSpec.Resolutions {
-			resolutionSupported[normalizeChannelModelTierResolution(resolution)] = true
+			resolutionSupported[normalizeChannelModelTierResolutionForProtocol(resolution, protocol)] = true
 		}
 	}
 	durationSupported := make(map[int]bool, len(config.Video.Duration.Values))
@@ -70,8 +70,12 @@ func validateChannelModelTierCapabilities(tiers []model.ChannelModelPriceTier, r
 		durationSupported[seconds] = true
 	}
 	for _, tier := range tiers {
-		if tier.Resolution != "*" && !resolutionSupported[normalizeChannelModelTierResolution(tier.Resolution)] {
-			return BadAuthRequest("价格档分辨率不在该视频模型支持范围内：" + tier.Resolution)
+		resolution := tier.Resolution
+		if selectorResolution := strings.TrimSpace(tier.Selector["vquality"]); selectorResolution != "" {
+			resolution = selectorResolution
+		}
+		if resolution != "*" && !resolutionSupported[normalizeChannelModelTierResolutionForProtocol(resolution, protocol)] {
+			return BadAuthRequest("价格档分辨率不在该视频模型支持范围内：" + resolution)
 		}
 		if tier.VideoSeconds == 0 {
 			continue
@@ -126,7 +130,7 @@ func normalizeChannelModelPriceTiersWithIDs(req ChannelModelRequest, capability 
 		if req.CapabilityConfig != nil && req.CapabilityConfig.Image != nil {
 			parameters = req.CapabilityConfig.Image.Parameters
 		}
-		selector, resolution, videoSeconds, selectorErr := normalizeChannelModelTierSelector(capability, input, parameters)
+		selector, resolution, videoSeconds, selectorErr := normalizeChannelModelTierSelectorForProtocol(capability, input, string(protocol), parameters)
 		if selectorErr != nil {
 			return nil, selectorErr
 		}
@@ -249,6 +253,10 @@ func normalizeTokenPriceRules(capability string, billingMode string, enabled boo
 }
 
 func normalizeChannelModelTierSelector(capability string, input ChannelModelPriceTierRequest, parameters ...[]protocolcontract.ImageParameter) (map[string]string, string, int, error) {
+	return normalizeChannelModelTierSelectorForProtocol(capability, input, "", parameters...)
+}
+
+func normalizeChannelModelTierSelectorForProtocol(capability string, input ChannelModelPriceTierRequest, protocol string, parameters ...[]protocolcontract.ImageParameter) (map[string]string, string, int, error) {
 	if capability == "image" && len(parameters) > 0 && parameters[0] != nil {
 		if input.VideoSeconds != 0 || input.Resolution != "" && input.Resolution != "*" {
 			return nil, "", 0, BadAuthRequest("图片价格不接受视频规格")
@@ -292,7 +300,7 @@ func normalizeChannelModelTierSelector(capability string, input ChannelModelPric
 				value = "*"
 			}
 		case "vquality":
-			value = normalizeChannelModelTierResolution(value)
+			value = normalizeChannelModelTierResolutionForProtocol(value, protocol)
 		case "resolution":
 			// 兼容图片价格档的标准字段，以及历史接口误拼写 resoluton。
 			key = "resolution"
@@ -349,14 +357,14 @@ func normalizeChannelModelTierSelector(capability string, input ChannelModelPric
 	}
 	if capability == "video" {
 		if _, exists := selector["vquality"]; !exists {
-			if resolution := normalizeChannelModelTierResolution(input.Resolution); resolution != "*" {
+			if resolution := normalizeChannelModelTierResolutionForProtocol(input.Resolution, protocol); resolution != "*" {
 				selector["vquality"] = resolution
 			}
 		}
 		if _, exists := selector["videoSeconds"]; !exists && input.VideoSeconds > 0 {
 			selector["videoSeconds"] = strconv.Itoa(input.VideoSeconds)
 		}
-	} else if input.Resolution != "" && normalizeChannelModelTierResolution(input.Resolution) != "*" {
+	} else if input.Resolution != "" && normalizeChannelModelTierResolutionForProtocol(input.Resolution, protocol) != "*" {
 		return nil, "", 0, BadAuthRequest("非视频模型不能使用视频分辨率价格档")
 	} else if input.VideoSeconds != 0 {
 		return nil, "", 0, BadAuthRequest("非视频模型不能使用视频时长价格档")
@@ -433,6 +441,24 @@ func normalizeChannelModelTierResolution(raw string) string {
 	}
 	normalized := normalizeModelRequestOption("vquality", value)
 	return strings.ToLower(strings.TrimSpace(fmt.Sprint(normalized)))
+}
+
+func normalizeChannelModelTierResolutionForProtocol(raw string, protocol string) string {
+	if protocol == string(model.ChannelInterfaceRunningHubVideo) {
+		if resolution := runningHubVideoResolution(raw); resolution != "" {
+			return resolution
+		}
+	}
+	return normalizeChannelModelTierResolution(raw)
+}
+
+func isSupportedRunningHubVideoResolution(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "*", "480p", "720p", "1080p":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Service) applyChannelModelPriceTierSummary(item *model.ChannelModel, tiers []model.ChannelModelPriceTier) {

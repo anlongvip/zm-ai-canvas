@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatVideoResolutionLabel, normalizeVideoResolution, videoDimensionsForRatioAndResolution, videoResolutionComparisonKey } from "./video-generation-options";
+import { formatVideoResolutionLabel, normalizeVideoResolution, runningHubVideoResolution, videoDimensionsForRatioAndResolution, videoResolutionComparisonKey } from "./video-generation-options";
 
 test("workflow megapixel tiers survive selection without becoming pixel dimensions", () => {
-    for (const value of ["0.5", "0.9", "1.5", "2.0"]) {
+    for (const value of ["0.4", "0.9", "2.0"]) {
         assert.equal(normalizeVideoResolution(value), value);
         assert.equal(formatVideoResolutionLabel(value), `${value} MP`);
         assert.equal(videoResolutionComparisonKey(value), value);
@@ -14,15 +14,16 @@ test("workflow megapixel tiers survive selection without becoming pixel dimensio
 test("RunningHub system previews match node 252's resolution table", () => {
     const protocol = "runninghub-workflow-video";
     for (const [tier, width, height] of [
-        ["480p", 960, 544],
+        ["480p", 864, 480],
+        ["0.5", 864, 480],
         ["720p", 1280, 736],
-        ["1.5", 1664, 928],
         ["1080P", 1920, 1088],
         ["2.0", 1920, 1088],
     ] as const) {
         assert.deepEqual(videoDimensionsForRatioAndResolution("16:9", tier, protocol), { width, height });
         assert.deepEqual(videoDimensionsForRatioAndResolution("9:16", tier, protocol), { width: height, height: width });
     }
+    assert.deepEqual(["480p", "0.5", "0.4", "720", "0.9", "2k", "2.0", "1.5"].map(runningHubVideoResolution), ["480p", "480p", "480p", "720p", "720p", "1080p", "1080p", ""]);
     assert.equal(videoDimensionsForRatioAndResolution("adaptive", "1080p", protocol), undefined);
     assert.equal(videoDimensionsForRatioAndResolution("16:9", "4k", protocol), undefined);
 });

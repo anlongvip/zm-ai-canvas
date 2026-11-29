@@ -8,6 +8,7 @@ import { seedream55ImagePresets } from "./seedream-image-presets";
 import { type WorkflowVideoFieldLike, workflowImageCapabilityConfig, workflowVideoCapabilityConfig } from "./model-capabilities-workflow";
 import videoModelPresets from "../../../backend/internal/app/video_model_presets.json";
 import { resolveWorkflowVideoScreenSpec } from "./video-screen-specs";
+import { runningHubVideoResolution } from "./video-generation-options";
 
 export {
     workflowFieldChoiceValues,
@@ -184,7 +185,27 @@ function normalizeCapabilityStrings(values: string[]) {
     return Array.from(new Set(values.map(normalizeCapabilityString)));
 }
 
-export function normalizeModelCapabilityConfig(config: ModelCapabilityConfig): ModelCapabilityConfig {
+function normalizeRunningHubVideoCapability(video: VideoCapabilityConfig): VideoCapabilityConfig {
+    return {
+        ...video,
+        executionTier: ["plus", "ultra"].includes(video.executionTier || "") ? video.executionTier : "standard",
+        resolutions: ["480p", "720p", "1080p"],
+        defaultResolution: runningHubVideoResolution(video.defaultResolution) || "720p",
+    };
+}
+
+export function normalizeModelCapabilityConfig(config: ModelCapabilityConfig, protocol?: ModelProtocol): ModelCapabilityConfig {
+    const normalizedVideo = config.video
+        ? resolveWorkflowVideoScreenSpec({
+              ...config.video,
+              ratios: normalizeCapabilityStrings(config.video.ratios),
+              defaultRatio: normalizeCapabilityString(config.video.defaultRatio),
+              resolutions: normalizeCapabilityStrings(config.video.resolutions),
+              defaultResolution: normalizeCapabilityString(config.video.defaultResolution),
+              operations: normalizeCapabilityStrings(config.video.operations),
+              defaultOperation: normalizeCapabilityString(config.video.defaultOperation),
+          })
+        : undefined;
     return {
         ...config,
         text: config.text
@@ -214,17 +235,7 @@ export function normalizeModelCapabilityConfig(config: ModelCapabilityConfig): M
                   },
               }
             : undefined,
-        video: config.video
-            ? resolveWorkflowVideoScreenSpec({
-                  ...config.video,
-                  ratios: normalizeCapabilityStrings(config.video.ratios),
-                  defaultRatio: normalizeCapabilityString(config.video.defaultRatio),
-                  resolutions: normalizeCapabilityStrings(config.video.resolutions),
-                  defaultResolution: normalizeCapabilityString(config.video.defaultResolution),
-                  operations: normalizeCapabilityStrings(config.video.operations),
-                  defaultOperation: normalizeCapabilityString(config.video.defaultOperation),
-              })
-            : undefined,
+        video: protocol === "runninghub-workflow-video" && normalizedVideo ? normalizeRunningHubVideoCapability(normalizedVideo) : normalizedVideo,
     };
 }
 
@@ -534,8 +545,8 @@ export function defaultModelCapabilityConfig(protocol?: ModelProtocol, model = "
         video.references.maxVideoDurationSeconds = 15;
         video.references.maxAudioDurationSeconds = 15;
         video.duration = { selection: "range", min: 1, max: 15, step: 1, default: 5 };
-        video.resolutions = ["0.5", "0.9", "1.5", "2.0"];
-        video.defaultResolution = "0.9";
+        video.resolutions = ["480p", "720p", "1080p"];
+        video.defaultResolution = "720p";
         video.operations = ["text_to_video", "image_to_video", "reference_to_video", "audio_to_video"];
     }
     if (protocol === "volcengine-jimeng-video") {
@@ -654,7 +665,7 @@ export function modelCapabilityConfigFor(config: { channels: Array<{ id: string;
     const cost = channel?.modelCosts?.find((item) => item.model === modelName);
     const fallback = defaultModelCapabilityConfig(cost?.protocol, modelName);
     if (!cost?.capabilityConfig) return fallback;
-    const capabilityConfig = normalizeModelCapabilityConfig(cost.capabilityConfig);
+    const capabilityConfig = normalizeModelCapabilityConfig(cost.capabilityConfig, cost.protocol);
     const text = capabilityConfig.text ? { ...fallback.text!, ...capabilityConfig.text, references: { ...fallback.text!.references, ...capabilityConfig.text.references } } : fallback.text;
     const video = capabilityConfig.video ? { ...fallback.video!, ...capabilityConfig.video, references: { ...fallback.video!.references, ...capabilityConfig.video.references } } : fallback.video;
     const configuredImage = capabilityConfig.image;

@@ -85,12 +85,10 @@ func BuildVideoInputs(input VideoInputs) ([]NodeInput, error) {
 // The sale tier stays on the task and bill; only node 252 uses the workflow's decimal strings.
 func workflowMegapixels(resolution string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(resolution)) {
-	case "480", "480p", "0.5":
-		return "0.5", nil
+	case "480", "480p", "0.4", "0.5":
+		return "0.4", nil
 	case "", "720", "720p", "0.9":
 		return "0.9", nil
-	case "1.5":
-		return "1.5", nil
 	case "1080", "1080p", "2k", "2.0":
 		return "2.0", nil
 	default:

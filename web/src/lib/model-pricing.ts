@@ -1,10 +1,10 @@
 import { modelRequestOptions, resolveVideoOperation, type ModelRequirements } from "@/lib/model-selection";
 import { mediaSettingIssues, resolvedMediaConfig } from "@/lib/media-settings";
-import { videoResolutionComparisonKey } from "@/lib/video-generation-options";
+import { runningHubVideoResolution, videoResolutionComparisonKey } from "@/lib/video-generation-options";
 import { imagePriceSelector, normalizeImagePriceSelector } from "@/lib/image-pricing";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import type { LogicalModelQuote, ModelQuoteRequest, ModelRequestIntent } from "@/services/api/logical-models";
-import { modelOptionName, resolveModelChannel, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
+import { modelOptionName, resolveModelChannel, resolveModelRequestConfig, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
 
 export type ModelPriceTier = NonNullable<NonNullable<AiConfig["channels"][number]["modelCosts"]>[number]["logicalPriceTiers"]>[number];
 
@@ -37,10 +37,11 @@ export function requestCreditCost(options: { channelMode: string; modelCosts?: M
 
 export function priceTiersForCurrentSelection(tiers: ModelPriceTier[], capability: ModelCapability | undefined, config: AiConfig, requirements?: ModelRequirements) {
     const requested = priceSelectorForRequest(capability, config, requirements);
+    const protocol = resolveModelRequestConfig(config, config.model || config.imageModel).interfaceType;
     let bestScore = -1;
     let matched: ModelPriceTier[] = [];
     for (const tier of tiers) {
-        const selector = priceSelectorForTier(tier, Boolean(modelCapabilityConfigFor(config, config.model || config.imageModel).image?.parameters));
+        const selector = priceSelectorForTier(tier, Boolean(modelCapabilityConfigFor(config, config.model || config.imageModel).image?.parameters), protocol);
         const conditions = Object.entries(selector).filter(([, value]) => value && value !== "*");
         if (conditions.some(([key, value]) => requested[key] !== value)) continue;
         const score = conditions.length;
@@ -215,7 +216,9 @@ function priceSelectorForRequest(capability: ModelCapability | undefined, config
             if (imageCount > 0) requested.imageCount = String(imageCount);
         } else if (requirements?.videoOperation) requested.operation = requirements.videoOperation;
         const options = modelRequestOptions(config, "video");
-        const resolution = normalizeTierResolution(String(options.vquality ?? ""));
+        const rawResolution = String(options.vquality ?? "");
+        const protocol = resolveModelRequestConfig(config, config.model || config.videoModel).interfaceType;
+        const resolution = normalizeTierResolution(protocol === "runninghub-workflow-video" ? runningHubVideoResolution(rawResolution) || rawResolution : rawResolution);
         if (resolution !== "*") requested.vquality = resolution;
         const seconds = Math.max(0, Math.floor(Number(options.videoSeconds) || 0));
         if (seconds > 0) requested.videoSeconds = String(seconds);
@@ -246,18 +249,25 @@ function imagePriceOperation(requirements?: ModelRequirements) {
     return (input?.imageCount || 0) + (input?.characterCount || 0) > 0 ? "image_to_image" : "text_to_image";
 }
 
-function priceSelectorForTier(tier: ModelPriceTier, declaredParameters = false) {
+function priceSelectorForTier(tier: ModelPriceTier, declaredParameters = false, protocol?: string) {
     const selector = normalizeImagePriceSelector({ ...(tier.selector || {}) }, declaredParameters);
     if (!Object.keys(selector).length) {
-        const resolution = normalizeTierResolution(tier.resolution);
+        const resolution = normalizeTierResolutionForProtocol(tier.resolution, protocol);
         if (resolution !== "*") selector.vquality = resolution;
         if (tier.videoSeconds > 0) selector.videoSeconds = String(tier.videoSeconds);
+    }
+    if (protocol === "runninghub-workflow-video" && selector.vquality) {
+        selector.vquality = runningHubVideoResolution(selector.vquality) || selector.vquality;
     }
     return selector;
 }
 
 export function normalizeTierResolution(value: string) {
+    return normalizeTierResolutionForProtocol(value, "");
+}
+
+export function normalizeTierResolutionForProtocol(value: string, protocol?: string) {
     const raw = String(value || "").trim();
     if (!raw || raw === "*") return "*";
-    return videoResolutionComparisonKey(raw);
+    return videoResolutionComparisonKey(protocol === "runninghub-workflow-video" ? runningHubVideoResolution(raw) || raw : raw);
 }

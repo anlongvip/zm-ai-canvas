@@ -58,7 +58,7 @@ export function initialChannelModelValues(item: ChannelModel | null, protocols: 
         capability === "audio"
             ? undefined
             : (() => {
-                  const normalized = normalizeModelCapabilityConfig(rawCapabilityConfig);
+                  const normalized = normalizeModelCapabilityConfig(rawCapabilityConfig, protocol);
                   return normalized.image ? { ...normalized, image: normalizeLegacyImageResolutionConfig(protocol, normalized.image) } : normalized;
               })();
     const family = protocols.find((p) => p.value === protocol);

@@ -3,6 +3,7 @@ import type { ModelCapabilityConfig } from "@/lib/model-capabilities";
 import type { ImageCapabilityConfig } from "@/lib/model-capabilities";
 import type { ChannelModel, ChannelModelPriceTier, TokenPriceRule } from "@/services/api/wallet";
 import { imagePricingToForm, imagePricingPayload, validImagePricingForm, type ImagePricingForm } from "@/lib/image-usage-pricing";
+import { runningHubVideoResolution } from "@/lib/video-generation-options";
 
 export type PriceTierMatchMode = "default" | "advanced";
 
@@ -189,7 +190,10 @@ export function priceTierToForm(tier: ChannelModelPriceTier, image?: ImageCapabi
         delete selector.quality;
         delete selector.resolution;
     }
-    const candidates = image?.parameters ? Object.values(selector) : [selector.operation, selector.imageResolution, selector.quality, selector.resolution, selector.size, selector.fpsBand];
+    const rawTierResolution = selector.vquality || selector.resolution || tier.resolution || "*";
+    const tierResolution = protocol === "runninghub-workflow-video" ? runningHubVideoResolution(rawTierResolution) || rawTierResolution : rawTierResolution;
+    if (protocol === "runninghub-workflow-video" && tierResolution !== "*") selector.vquality = tierResolution;
+    const candidates = image?.parameters ? Object.values(selector) : [selector.operation, selector.imageResolution, selector.quality, selector.resolution, selector.vquality, selector.size, selector.fpsBand];
     const hasSpecificMatch = candidates.some((value) => value && value !== "*") || (tier.resolution && tier.resolution !== "*");
     return {
         imagePricing: imagePricingToForm(tier.imagePricing),
@@ -200,7 +204,7 @@ export function priceTierToForm(tier: ChannelModelPriceTier, image?: ImageCapabi
         imageResolution: selector.imageResolution || "*",
         quality: selector.quality || "*",
         size: selector.size || "*",
-        resolution: selector.resolution || tier.resolution || "*",
+        resolution: tierResolution,
         videoSeconds: tier.videoSeconds || 0,
         videoGenerateAudio: selector.videoGenerateAudio || "*",
         fpsBand: selector.fpsBand || "*",

@@ -265,6 +265,7 @@ func channelModelHasActivePriceTier(channelModel model.ChannelModel) bool {
 // 运行意图使用同一组规范键，因而图片质量/画幅、视频分辨率/时长和生成操作都能独立定价。
 func channelModelPriceTierForIntent(channelModel model.ChannelModel, intent ModelRequestIntent, specs ...CapabilitySpec) *model.ChannelModelPriceTier {
 	selector := skuSelectorForIntent(intent)
+	normalizeRunningHubVideoPriceSelector(channelModel.Protocol, selector)
 	parameters := imagePriceParametersForChannel(channelModel, specs...)
 	if parameters != nil {
 		selector = imagePriceSelectorForParameters(parameters, intent)
@@ -277,6 +278,7 @@ func channelModelPriceTierForIntent(channelModel model.ChannelModel, intent Mode
 			continue
 		}
 		tierSelector := skuSelectorForTier(*tier)
+		normalizeRunningHubVideoPriceSelector(channelModel.Protocol, tierSelector)
 		if parameters != nil {
 			tierSelector = model.DecodeSKUSelector(tier.SelectorJSON)
 			if validateImageParameterPriceSelector(parameters, tierSelector) != nil {
@@ -299,6 +301,7 @@ func channelModelPriceTierForIntent(channelModel model.ChannelModel, intent Mode
 // value must be compatible with at least one active, configured tier.
 func channelModelHasCompatiblePriceTier(channelModel model.ChannelModel, intent ModelRequestIntent, specs ...CapabilitySpec) bool {
 	requested := skuSelectorForIntent(intent)
+	normalizeRunningHubVideoPriceSelector(channelModel.Protocol, requested)
 	parameters := imagePriceParametersForChannel(channelModel, specs...)
 	if parameters != nil {
 		requested = imagePriceSelectorForParameters(parameters, intent)
@@ -309,6 +312,7 @@ func channelModelHasCompatiblePriceTier(channelModel model.ChannelModel, intent 
 		}
 		compatible := true
 		tierSelector := skuSelectorForTier(tier)
+		normalizeRunningHubVideoPriceSelector(channelModel.Protocol, tierSelector)
 		if parameters != nil {
 			tierSelector = model.DecodeSKUSelector(tier.SelectorJSON)
 			if validateImageParameterPriceSelector(parameters, tierSelector) != nil {
@@ -481,6 +485,18 @@ func skuSelectorForTier(tier model.ChannelModelPriceTier) map[string]string {
 		}
 	}
 	return selector
+}
+
+// RunningHub's workflow uses MP values internally, while the public contract
+// uses the familiar 480P / 720P / 1080P labels. Keep existing price tiers
+// configured with 0.5 / 0.9 / 2.0 selectable after that contract change.
+func normalizeRunningHubVideoPriceSelector(protocol model.ChannelInterfaceType, selector map[string]string) {
+	if protocol != model.ChannelInterfaceRunningHubVideo {
+		return
+	}
+	if resolution := runningHubVideoResolution(selector["vquality"]); resolution != "" {
+		selector["vquality"] = resolution
+	}
 }
 
 func matchSKUSelector(tier map[string]string, requested map[string]string) (bool, int) {

@@ -262,8 +262,25 @@ func runningHubSystemJSON(ctx context.Context, config providerConfig, endpoint s
 
 func runningHubInstanceType(value string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "standard", "default", "plus", "ultra":
+	case "", "standard", "default":
 		return "default", nil
+	case "plus":
+		return "plus", nil
+	case "ultra":
+		return "ultra", nil
 	}
-	return "", errors.New("RunningHub 执行档位仅支持 Standard（24G）")
+	return "", errors.New("RunningHub 执行档位仅支持 Standard、Plus 或 Ultra")
+}
+
+func runningHubVideoResolution(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "480", "480p", "0.4", "0.5":
+		return "480p"
+	case "720", "720p", "0.9":
+		return "720p"
+	case "1080", "1080p", "2k", "2.0":
+		return "1080p"
+	default:
+		return ""
+	}
 }

@@ -212,7 +212,7 @@ func TestRunningHubEntryIntegrationWorkbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := f.assertCompleted(t, task.ID, "default")
+	stored := f.assertCompleted(t, task.ID, "plus")
 	if stored.WorkbenchKind != WorkbenchKindVideo || stored.Operation != "reference_to_video" {
 		t.Fatalf("workbench identity lost: %#v", stored)
 	}
@@ -234,7 +234,7 @@ func TestRunningHubEntryIntegrationCanvas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := f.assertCompleted(t, task.ID, "default")
+	stored := f.assertCompleted(t, task.ID, "ultra")
 	if stored.ProjectID != canvas.ID {
 		t.Fatal("canvas task lost project association")
 	}
@@ -398,7 +398,7 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("drama did not dispatch real generation task: %#v %v", jobs, err)
 	}
-	task := f.assertCompleted(t, jobs[0].TaskID, "default")
+	task := f.assertCompleted(t, jobs[0].TaskID, "plus")
 	var upstreamPrompt string
 	for _, node := range f.submits[0].NodeInfoList {
 		if node.NodeID == "263" && node.FieldName == "text" {

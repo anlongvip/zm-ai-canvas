@@ -697,9 +697,21 @@ func capabilitySpecWithPriceTiers(spec CapabilitySpec, channelModel model.Channe
 	seenResolutions := make(map[string]bool, len(tiers))
 	seenDurations := make(map[int]bool, len(tiers))
 	for _, tier := range tiers {
-		if normalizeChannelModelTierResolution(tier.Resolution) == "*" {
+		selector := skuSelectorForTier(tier)
+		normalizeRunningHubVideoPriceSelector(channelModel.Protocol, selector)
+		resolution := selector["vquality"]
+		if resolution == "" {
+			resolution = tier.Resolution
+		}
+		if channelModel.Protocol == model.ChannelInterfaceRunningHubVideo {
+			resolution = normalizeChannelModelTierResolutionForProtocol(resolution, string(channelModel.Protocol))
+		}
+		if channelModel.Protocol == model.ChannelInterfaceRunningHubVideo && !isSupportedRunningHubVideoResolution(resolution) {
+			continue
+		}
+		if resolution == "" || normalizeChannelModelTierResolutionForProtocol(resolution, string(channelModel.Protocol)) == "*" {
 			hasResolutionWildcard = true
-		} else if value := normalizeChannelModelTierResolution(tier.Resolution); !seenResolutions[value] {
+		} else if value := normalizeChannelModelTierResolutionForProtocol(resolution, string(channelModel.Protocol)); !seenResolutions[value] {
 			seenResolutions[value] = true
 			resolutions = append(resolutions, value)
 		}
@@ -750,7 +762,7 @@ func channelModelDefaultOptions(channelModel model.ChannelModel, spec Capability
 	case "video":
 		video := config.Video
 		defaults["videoSeconds"] = video.Duration.Default
-		defaults["vquality"] = normalizeChannelModelTierResolution(video.DefaultResolution)
+		defaults["vquality"] = normalizeChannelModelTierResolutionForProtocol(video.DefaultResolution, string(channelModel.Protocol))
 		if len(video.Ratios) > 0 {
 			defaults["size"] = video.DefaultRatio
 		}
@@ -767,8 +779,17 @@ func channelModelDefaultOptions(channelModel model.ChannelModel, spec Capability
 			if !tier.Enabled || !tier.PriceConfigured {
 				continue
 			}
-			if tier.Resolution != "*" {
-				defaults["vquality"] = normalizeChannelModelTierResolution(tier.Resolution)
+			tierSelector := skuSelectorForTier(tier)
+			normalizeRunningHubVideoPriceSelector(channelModel.Protocol, tierSelector)
+			resolution := tierSelector["vquality"]
+			if resolution == "" {
+				resolution = tier.Resolution
+			}
+			if channelModel.Protocol == model.ChannelInterfaceRunningHubVideo && !isSupportedRunningHubVideoResolution(resolution) {
+				continue
+			}
+			if resolution != "*" {
+				defaults["vquality"] = normalizeChannelModelTierResolutionForProtocol(resolution, string(channelModel.Protocol))
 			}
 			if tier.VideoSeconds > 0 {
 				defaults["videoSeconds"] = tier.VideoSeconds

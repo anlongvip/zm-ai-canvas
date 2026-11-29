@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { modelQuoteRequest, systemModelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, requestCreditCost } from "../src/lib/model-pricing";
+import { modelQuoteRequest, systemModelQuoteRequest, normalizeTierResolution, normalizeTierResolutionForProtocol, priceTierSummaryLabel, priceTiersForCurrentSelection, requestCreditCost } from "../src/lib/model-pricing";
 import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
 import type { ModelRequirements } from "../src/lib/model-selection";
 import { createModelChannel, defaultConfig, normalizeConfigSnapshot, resolveModelChannel, type AiConfig } from "../src/stores/use-config-store";
@@ -14,6 +14,7 @@ import type { DramaSegmentRequest } from "../src/services/api/drama";
 function systemConfig(input: {
     capability?: "image" | "video";
     logicalModelId?: string;
+    protocol?: "runninghub-workflow-video";
     tiers: Array<{ selector: Record<string, string>; billingMode: "fixed_request" | "per_second" | "token" | "image_usage"; unitPriceMicrocredits: number; outputTokenPriceMicrocredits?: number }>;
 }) {
     const capability = input.capability || "video";
@@ -24,12 +25,14 @@ function systemConfig(input: {
         scope: "system",
         baseUrl: "/api/system-channel",
         apiKey: "system",
+        interfaceType: input.protocol,
         apiFormat: "openai",
         models: [model],
         modelCosts: [
             {
                 model,
                 capability,
+                protocol: input.protocol,
                 pricePolicy: "channel",
                 billingMode: input.tiers[0]?.billingMode || "fixed_request",
                 unitPriceMicrocredits: input.tiers[0]?.unitPriceMicrocredits || 0,
@@ -318,6 +321,43 @@ describe("model request pricing", () => {
                 options: { vquality: "720p", videoSeconds: 5 },
             },
         });
+    });
+
+    test("normalizes legacy megapixel price tiers only for RunningHub", () => {
+        expect(normalizeTierResolution("0.5")).toBe("0.5");
+        expect(normalizeTierResolutionForProtocol("0.5", "runninghub-workflow-video")).toBe("480p");
+        expect(normalizeTierResolutionForProtocol("0.9", "runninghub-workflow-video")).toBe("720p");
+        expect(normalizeTierResolutionForProtocol("2.0", "runninghub-workflow-video")).toBe("1080p");
+        expect(normalizeTierResolutionForProtocol("1.5", "runninghub-workflow-video")).toBe("1.5");
+    });
+
+    test("matches legacy RunningHub megapixel sale tiers to current P selections", () => {
+        const config = systemConfig({
+            protocol: "runninghub-workflow-video",
+            tiers: [
+                { selector: { vquality: "0.5" }, billingMode: "fixed_request", unitPriceMicrocredits: 400_000 },
+                { selector: { vquality: "0.9" }, billingMode: "fixed_request", unitPriceMicrocredits: 900_000 },
+                { selector: { vquality: "2.0" }, billingMode: "fixed_request", unitPriceMicrocredits: 2_000_000 },
+                { selector: { vquality: "1.5" }, billingMode: "fixed_request", unitPriceMicrocredits: 1_500_000 },
+            ],
+        });
+        const tiers = resolveModelChannel(config, config.model).modelCosts![0]!.logicalPriceTiers!;
+        for (const [resolution, price] of [
+            ["480p", 400_000],
+            ["720p", 900_000],
+            ["1080p", 2_000_000],
+        ] as const) {
+            config.vquality = resolution;
+            expect(priceTiersForCurrentSelection(tiers, "video", config)[0]?.unitPriceMicrocredits).toBe(price);
+        }
+        config.vquality = "1080p";
+        expect(
+            priceTiersForCurrentSelection(
+                tiers.filter((tier) => tier.resolution === "1.5"),
+                "video",
+                config,
+            ),
+        ).toHaveLength(0);
     });
 
     test("matches video audio, resolution and duration from actual request overrides", () => {

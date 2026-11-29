@@ -221,8 +221,8 @@ func DefaultModelCapabilityConfigForModel(protocol string, modelName string) *Mo
 	switch model.ChannelInterfaceType(protocol) {
 	case model.ChannelInterfaceRunningHubVideo:
 		video.ExecutionTier = "standard"
-		// 智墨当前 RunningHub Workflow：1-15 秒，固定 Standard 算力，支持多参考图/视频/音频；
-		// 分辨率值对应工作流的 megapixels，而不是供应商的固定清晰度名称。
+		// 智墨当前 RunningHub Workflow：1-15 秒，算力档和分辨率均由管理员配置；
+		// 对客户展示 480P / 720P / 1080P，服务端映射到工作流 megapixels。
 		video.References.MaxImages = 9
 		video.References.MaxImageBytes = 30 * 1024 * 1024
 		video.References.MaxVideos = 3
@@ -234,8 +234,8 @@ func DefaultModelCapabilityConfigForModel(protocol string, modelName string) *Mo
 		video.Duration = VideoDurationConfig{Selection: "range", Min: 1, Max: 15, Step: 1, Default: 5}
 		video.Ratios = []string{"16:9", "9:16", "1:1", "4:3", "3:4", "21:9"}
 		video.DefaultRatio = "16:9"
-		video.Resolutions = []string{"0.5", "0.9", "1.5", "2.0"}
-		video.DefaultResolution = "0.9"
+		video.Resolutions = []string{"480p", "720p", "1080p"}
+		video.DefaultResolution = "720p"
 		video.Operations = []string{"text_to_video", "image_to_video", "reference_to_video", "audio_to_video"}
 		video.DefaultOperation = "text_to_video"
 	case model.ChannelInterfaceVolcengineJiMengVideo:

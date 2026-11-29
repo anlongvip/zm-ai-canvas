@@ -184,6 +184,29 @@ func TestVideoResolutionAliasesAcrossProductAndPricedRoutes(t *testing.T) {
 	}
 }
 
+func TestRunningHubLegacyMegapixelTierAppearsAsPublicResolution(t *testing.T) {
+	product := CapabilitySpec{
+		Version:    1,
+		Capability: "video",
+		Options: map[string]OptionConstraint{
+			"vquality": {Values: []any{"480p", "720p", "1080p"}},
+		},
+	}
+	route := capabilitySpecWithPriceTiers(product, model.ChannelModel{
+		Protocol: model.ChannelInterfaceRunningHubVideo,
+		PriceTiers: []model.ChannelModelPriceTier{
+			{Resolution: "0.5", Enabled: true, PriceConfigured: true},
+			{Resolution: "0.9", Enabled: true, PriceConfigured: true},
+			{Resolution: "2.0", Enabled: true, PriceConfigured: true},
+			{Resolution: "1.5", Enabled: true, PriceConfigured: true},
+		},
+	})
+	values := route.Options["vquality"].Values
+	if len(values) != 3 || values[0] != "480p" || values[1] != "720p" || values[2] != "1080p" {
+		t.Fatalf("public RunningHub resolutions = %#v", values)
+	}
+}
+
 func TestValidateProductSpecWithinRoutesRejectsUnsupportedCapabilityValue(t *testing.T) {
 	routes := []CapabilitySpec{
 		{

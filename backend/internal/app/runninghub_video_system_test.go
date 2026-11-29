@@ -44,10 +44,10 @@ func TestRunningHubSystemVideoUploadsReferencesWithSubmissionKey(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Error(err)
 			}
-			if body.InstanceType != "default" {
+			if body.InstanceType != "plus" {
 				t.Errorf("instance = %q", body.InstanceType)
 			}
-			want := map[string]any{"51.image": "openapi/first.png", "49.image": "openapi/second.png", "27.video": "openapi/clip.mp4", "48.audio": "openapi/sound.wav", "252.megapixels": "1.5"}
+			want := map[string]any{"51.image": "openapi/first.png", "49.image": "openapi/second.png", "27.video": "openapi/clip.mp4", "48.audio": "openapi/sound.wav", "252.megapixels": "0.4"}
 			for _, node := range body.NodeInfoList {
 				key := node.NodeID + "." + node.FieldName
 				if expected, ok := want[key]; ok {
@@ -73,7 +73,7 @@ func TestRunningHubSystemVideoUploadsReferencesWithSubmissionKey(t *testing.T) {
 		return providerMedia{Name: name, MimeType: mime, DataURL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString([]byte(name))}
 	}
 	_, err := (&Service{}).runRunningHubSystemVideoWithPolicy(t.Context(), canvasGenerationInput{
-		Mode: "video", Prompt: "reference shot", Config: providerConfig{BaseURL: server.URL, APIKey: "test-key", Model: runninghub.WorkflowID, VideoSeconds: "5", Size: "16:9", VQuality: "1.5"},
+		Mode: "video", Prompt: "reference shot", Config: providerConfig{BaseURL: server.URL, APIKey: "test-key", Model: runninghub.WorkflowID, VideoSeconds: "5", Size: "16:9", VQuality: "480p"},
 		VideoCapability: &VideoCapabilityConfig{ExecutionTier: "plus"},
 		ReferenceImages: []providerMedia{media("first.png", "image/png"), media("second.png", "image/png")},
 		ReferenceVideos: []providerMedia{media("clip.mp4", "video/mp4")}, ReferenceAudios: []providerMedia{media("sound.wav", "audio/wav")},

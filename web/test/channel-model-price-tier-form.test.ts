@@ -73,6 +73,23 @@ describe("channel model price tier defaults", () => {
         expect(priceTierToForm({ ...base, selector: { videoGenerateAudio: "false" } })).toMatchObject({ matchMode: "default", videoGenerateAudio: "false" });
     });
 
+    test("echoes legacy RunningHub megapixel prices as the current P labels", () => {
+        const base = {
+            selector: { vquality: "0.5" },
+            resolution: "0.5",
+            videoSeconds: 0,
+            billingMode: "fixed_request" as const,
+            unitPriceMicrocredits: 1_000_000,
+            inputTokenPriceMicrocredits: 0,
+            outputTokenPriceMicrocredits: 0,
+            cachedTokenPriceMicrocredits: 0,
+            priceConfigured: true,
+            enabled: true,
+        } as ChannelModelPriceTier;
+        expect(priceTierToForm(base, undefined, "runninghub-workflow-video")).toMatchObject({ matchMode: "advanced", resolution: "480p" });
+        expect(priceTierToForm({ ...base, selector: { vquality: "1.5" }, resolution: "1.5" }, undefined, "runninghub-workflow-video").resolution).toBe("1.5");
+    });
+
     test("keeps video matching limited to operation and resolution", () => {
         for (const videoGenerateAudio of ["true", "false"]) {
             const tier = { ...defaultPriceTier("advanced"), operation: "image_to_video", resolution: "1080p", videoSeconds: 10, videoGenerateAudio, imageCount: 2 };

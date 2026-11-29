@@ -359,7 +359,18 @@ func NormalizeModelCapabilityConfigForModel(capability string, protocol string, 
 		}
 	}
 	if strings.TrimSpace(protocol) == string(model.ChannelInterfaceRunningHubVideo) {
-		resolvedVideo.ExecutionTier = "standard"
+		instanceType, _ := runningHubInstanceType(video.ExecutionTier)
+		if instanceType == "default" {
+			resolvedVideo.ExecutionTier = "standard"
+		} else {
+			resolvedVideo.ExecutionTier = instanceType
+		}
+		resolvedVideo.Resolutions = []string{"480p", "720p", "1080p"}
+		if resolution := runningHubVideoResolution(video.DefaultResolution); resolution != "" {
+			resolvedVideo.DefaultResolution = resolution
+		} else {
+			resolvedVideo.DefaultResolution = "720p"
+		}
 		// Older saved profiles may still advertise the previous 20-second maximum.
 		duration := &resolvedVideo.Duration
 		if duration.Selection == "range" {

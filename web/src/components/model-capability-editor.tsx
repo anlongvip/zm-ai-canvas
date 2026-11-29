@@ -67,7 +67,7 @@ export function ModelCapabilityEditor({ value, onChange, protocol, definition, c
         return <ImageCapabilityEditor value={value} onChange={onChange} protocol={protocol} model={model} imageParameters={imageParameters} disabled={disabled} templateEditing={templateEditing} section={section} />;
     }
     const workflow = findProtocolWorkflow(workflows, protocol, model);
-    const storedProfile = normalizeModelCapabilityConfig(value || defaultModelCapabilityConfig(protocol, model)).video!;
+    const storedProfile = normalizeModelCapabilityConfig(value || defaultModelCapabilityConfig(protocol, model), protocol).video!;
     const autoDL = protocol === "autodl-comfyui";
     const profile = autoDL ? resolveWorkflowVideoScreenSpec(storedProfile, workflow) : definition ? { ...storedProfile, modeLimits: definition.videoModes?.[model.trim()] } : storedProfile;
     const output = definition?.videoOutputs?.[model.trim()];
@@ -85,7 +85,17 @@ export function ModelCapabilityEditor({ value, onChange, protocol, definition, c
             <VideoOperationOptions profile={profile} suggested={preset?.operations} disabled={disabled} update={update} />
             {protocol === "runninghub-workflow-video" ? (
                 <Field label="算力档位（与此模型价格对应）">
-                    <Select className="w-full" disabled value="standard" options={[{ label: "Standard（24G）", value: "standard" }]} />
+                    <Select
+                        className="w-full"
+                        disabled={disabled}
+                        value={profile.executionTier || "standard"}
+                        options={[
+                            { label: "Standard（24G）", value: "standard" },
+                            { label: "Plus（48G）", value: "plus" },
+                            { label: "Ultra（84G）", value: "ultra" },
+                        ]}
+                        onChange={(executionTier) => update({ executionTier: executionTier as VideoCapabilityConfig["executionTier"] })}
+                    />
                 </Field>
             ) : null}
         </>
@@ -97,7 +107,7 @@ export function ModelCapabilityEditor({ value, onChange, protocol, definition, c
             </button>
         ) : null;
     const autoDLSpecFields = <AutoDLScreenSpecFields profile={profile} workflow={workflow} disabled={disabled} onChange={(video) => onChange?.({ version: 1, video })} />;
-    const screenFields = autoDL ? autoDLSpecFields : <VideoCapabilityOptions profile={profile} preset={preset} output={output} disabled={disabled} update={update} />;
+    const screenFields = autoDL ? autoDLSpecFields : <VideoCapabilityOptions profile={profile} preset={preset} output={output} disabled={disabled} resolutionDisabled={protocol === "runninghub-workflow-video"} update={update} />;
     const outputFields = (
         <div className="grid gap-3 sm:grid-cols-2">
             {output?.generateAudio !== false || profile.generateAudio.supported ? (

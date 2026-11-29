@@ -3,6 +3,7 @@ import { imageHostControls, imageParameterAccepts, type ImageParameter } from "@
 import { resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
 import type { ModelProtocol } from "@/lib/model-protocols";
 import { currentGenerationBatchLimit } from "@/lib/generation-batch-limit";
+import { runningHubVideoResolution } from "@/lib/video-generation-options";
 
 export type ImageSettings = Pick<Partial<AiConfig>, "size" | "quality" | "imageResolution" | "imageParameters" | "count" | "transparentBackground">;
 type VideoSettings = { seconds?: string; ratio?: string; resolution?: string };
@@ -31,13 +32,14 @@ function omitsVideoResolution(value: string | undefined, protocol?: ModelProtoco
 
 export function preserveVideoSettings(profile: VideoCapabilityConfig, value: VideoSettings, protocol?: ModelProtocol) {
     const seconds = present(value.seconds) ? value.seconds : String(profile.duration.default);
+    const runningHubResolution = protocol === "runninghub-workflow-video" ? runningHubVideoResolution(value.resolution) : "";
     return {
         seconds: profile.durationSupported !== false && /^-?\d+$/.test(seconds) && !videoDurationAllowed(profile, Number(seconds)) ? String(profile.duration.default) : seconds,
         ratio: present(value.ratio) && (!profile.ratios.length || profile.ratios.includes(value.ratio)) ? value.ratio : profile.defaultRatio,
         resolution: omitsVideoResolution(value.resolution, protocol)
             ? "auto"
             : present(value.resolution)
-              ? (compatibleVideoResolution(profile, value.resolution) ?? (!profile.resolutions.length ? value.resolution : profile.defaultResolution))
+              ? (compatibleVideoResolution(profile, runningHubResolution || value.resolution) ?? (!profile.resolutions.length ? value.resolution : profile.defaultResolution))
               : profile.defaultResolution,
     };
 }
