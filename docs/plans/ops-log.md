@@ -14,6 +14,21 @@
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
 
+## v1.8.7.5 发版记录（2026-11-30）
+
+- 基线与提交：从 `v1.8.7.4`（`d09c2f21`）继续；RunningHub 规格提交 `e944a2b4`，发版提交 `f2ac8bd5da7c0701f9af5fb6f21bd8b78f4068ea`。
+  `origin/main` 与正式 tag `v1.8.7.5` 均指向发版提交。按用户此前决定，本版未合并尚未发布的 upstream 主线更新。
+- 产品规格：只开放 480P / 720P / 1080P，分别提交 0.4 / 0.9 / 2.0 MP；旧 `0.5 MP` 价格兼容到 480P，`1.5 MP` 不进入前台目录。视频时长与 RunningHub 工作流未作调整。
+- Schema：沿用 `v1.8.7.4` 的 Schema 110；本版无数据库迁移。
+- 验证：Linux 隔离推送前检查 **13 项通过、0 失败**（约 449 秒；本地 `web:e2e` 因无 previs 改动跳过）。GitHub Actions tag run `46287572382` 的 Quality checks、三镜像 build / manifest publish 和 Publish release assets 均成功；提交检查页无失败或运行中项目。
+- Release：正式版 `v1.8.7.5`，触发至资产上传约 10 分钟。四个正式附件均可 HTTP 访问：
+  - `docker-compose.deploy.yml`，5.71 KB，`sha256:fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`
+  - Host Updater amd64，6.59 MB，`sha256:8396693cdd9fee14e42816926956b9b832a764432bb5091b32cf620cc6e47983`
+  - Host Updater arm64，6.13 MB，`sha256:efc5d3de5893da053606e6455d082714f7815695b4ea96484419e4a528a4927a`
+  - `SHA256SUMS`，212 B，`sha256:cccc59f006d0540a16b0c5034c4d00ad3cdd6d106a8f289160ad9143b986e0d1`；清单内两个 updater 哈希与 Release 页面显示的文件哈希一致。
+- **未验证**：GHCR 私有包的三个版本镜像精确 digest（匿名 Registry 请求返回 403）；GitHub Actions 的三个 manifest 发布任务成功。支付插件 ARM64 Docker smoke 仅配置为 PR 检查，本次 push 未执行该项。
+- 生产操作：未在服务器执行更新；等待管理员在后台检查并手动更新，再记录运行版本、Schema、服务健康与镜像 digest。
+
 ## v1.8.6 发版记录（2026-11-17 17:25）
 
 - 上游范围：`ac5e01ca..f33c39c0`（作者 v1.8.6），67 个提交、799 个文件，+58841/−4473；Schema **100 → 105**。
