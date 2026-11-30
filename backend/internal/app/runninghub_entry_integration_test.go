@@ -410,7 +410,7 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 		t.Fatalf("RunningHub prompt lost its reference image binding: %q", upstreamPrompt)
 	}
 	resourceID, _ := taskOutputResource(task.ResultJSON, task.Type)
-	f.s.dramaTailFrameHook = func(userID, id string) (string, error) {
+	f.s.dramaTailFrameHook = func(userID, id string, _ int64) (string, error) {
 		if userID != "user" || id != resourceID {
 			return "", fmt.Errorf("tail extraction did not receive generated video")
 		}

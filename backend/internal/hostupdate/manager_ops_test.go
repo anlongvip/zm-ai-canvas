@@ -147,7 +147,7 @@ func TestLatestReleaseSkipsContentOnlyPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if requests != 3 || release == nil || release.Version != "v3.0.0-preview.10" || !release.Prerelease {
+	if requests != 3 || release == nil || release.Version != "v2.9.0" || release.Prerelease {
 		t.Fatalf("after %d requests, got release %#v", requests, release)
 	}
 }

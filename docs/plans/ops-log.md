@@ -2,17 +2,26 @@
 
 本文件记录跨会话的现状、决定与待办。新会话先读这里，再读 `AGENTS.md` §10 / §10.7。
 
-## 当前状态（2026-11-18 17:10）
+## 当前状态（2026-11-30）
 
 | 项 | 值 |
 | --- | --- |
-| 生产版本 | **`v1.8.6`**，Schema **105**（官方素材账本 4/4，五服务 healthy）—— 已于 2026-11-17 17:0x 由后台更新完成 |
-| 仓库 | 本地 `main` = `0d88e5be` = `origin/main`；tag `v1.8.6` → `0d88e5be`，Release 已发布（四附件齐全） |
-| 工作区 | **只有 `E:\zm-ai-canvas` 一个**，`.git` 在这里 |
-| 分支 | 只有 `main`（`codex/sync-v1.8.1` 为历史残留，可删） |
-| 上游 | 已同步到作者 `v1.8.6`（`ac5e01ca..f33c39c0`，67 提交、799 文件；Schema 100→105） |
+| 生产版本 | **`v1.8.6`**，Schema **105**（官方素材账本 4/4，五服务 healthy）—— 本轮未执行生产更新 |
+| 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
+| 当前发布提交 | 合并 `088c03c3`，算力档位 `1b98a6e7`（源提交 `1c378175`）；尚未推送、打影策标签或创建 Release |
+| 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
+
+## v1.9.0 同步与发版准备（2026-11-30）
+
+- 上游范围：共同基线 `7da665512f30efeb46fa6f9703aa6472dedadcf1`，合并至 `a2ecc6a083431886a9b78b5d78dce047fd7c6cc2`，共 87 个上游提交；远端正式标签为 `v1.9.0`。
+- 合并：`088c03c318f9fe35ccfb09577bd6c8fa8de58abf`。RunningHub 算力档位保留在 `1b98a6e72bb1f358695bcd75625aaa3765baa6f1`，源提交 `1c378175b99404625ad40521b5b1fd241e9544fa`。
+- 冲突与适配：已处理 finance、Host Updater、计费仓储、模型能力和短剧协议等共同修改；字段跟随上游改为参考音视频总时长；Host Updater 正式版本筛选与 Windows 回退测试已修复。
+- Schema：`110 → 119`，涉及兑换与积分池、短剧分集与制作方案、请求协议快照、视频剪点和 MCP 模板。生产尚未迁移。
+- 已验证：`go test ./internal/hostupdate/...` 通过；`go test ./internal/app -run 'TestModelCapability' -count=1` 通过；前端专项 171 项通过，typecheck、生产构建、lint 和迁移版本匹配通过。
+- 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 无法运行，开启 CGO 时缺少 `gcc`。RunningHub 工作台/画布/短剧完整入口、账单恢复并发和 Repository SQLite 恢复待 Linux 验证环境覆盖。`scripts/verify-linux.ps1` 尚未对最终提交运行。
+- 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。待 Linux 验证和 `cut-release --dry-run` 完成后，再按用户确认推送与打影策标签。
 
 ## v1.8.7.5 发版记录（2026-11-30）
 

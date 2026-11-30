@@ -239,10 +239,10 @@ func DefaultModelCapabilityConfigForModel(protocol string, modelName string) *Mo
 		video.References.MaxImageBytes = 30 * 1024 * 1024
 		video.References.MaxVideos = 3
 		video.References.MaxVideoBytes = 200 * 1024 * 1024
-		video.References.MaxVideoDuration = 15
+		video.References.MaxTotalVideoDuration = ptr(15)
 		video.References.MaxAudios = 3
 		video.References.MaxAudioBytes = 15 * 1024 * 1024
-		video.References.MaxAudioDuration = 15
+		video.References.MaxTotalAudioDuration = ptr(15)
 		video.Duration = VideoDurationConfig{Selection: "range", Min: 1, Max: 15, Step: 1, Default: 5}
 		video.Ratios = []string{"16:9", "9:16", "1:1", "4:3", "3:4", "21:9"}
 		video.DefaultRatio = "16:9"

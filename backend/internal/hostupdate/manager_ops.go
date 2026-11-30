@@ -40,15 +40,7 @@ func (m *Manager) latestRelease(ctx context.Context, sources Sources) (*Release,
 		if err != nil {
 			return nil, err
 		}
-		filtered := make([]githubRelease, 0, len(releases))
-		for _, release := range releases {
-			if !release.Draft && !release.Prerelease && strings.HasPrefix(release.TagName, "v") && IsReleaseVersion(release.TagName) {
-				filtered = append(filtered, release)
-			}
-		}
-		if len(filtered) > 0 {
-			sort.SliceStable(filtered, func(i, j int) bool { return CompareVersions(filtered[i].TagName, filtered[j].TagName) > 0 })
-			latest := filtered[0]
+		if latest, selectErr := selectLatestRelease(releases); selectErr == nil {
 			return &Release{Version: latest.TagName, Name: latest.Name, Body: latest.Body, URL: latest.HTMLURL, PublishedAt: latest.PublishedAt, Prerelease: latest.Prerelease}, nil
 		}
 		if !hasNext {
@@ -56,6 +48,20 @@ func (m *Manager) latestRelease(ctx context.Context, sources Sources) (*Release,
 		}
 		pageURL = fmt.Sprintf("%s&page=%d", baseURL, page+1)
 	}
+}
+
+func selectLatestRelease(releases []githubRelease) (*githubRelease, error) {
+	filtered := make([]githubRelease, 0, len(releases))
+	for _, release := range releases {
+		if !release.Draft && !release.Prerelease && strings.HasPrefix(release.TagName, "v") && IsReleaseVersion(release.TagName) {
+			filtered = append(filtered, release)
+		}
+	}
+	if len(filtered) == 0 {
+		return nil, errors.New("GitHub 尚未发布可用 Release")
+	}
+	sort.SliceStable(filtered, func(i, j int) bool { return CompareVersions(filtered[i].TagName, filtered[j].TagName) > 0 })
+	return &filtered[0], nil
 }
 
 func (m *Manager) githubReleasePage(ctx context.Context, pageURL string, sources Sources) ([]githubRelease, bool, error) {

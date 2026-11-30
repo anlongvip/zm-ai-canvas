@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -504,8 +505,13 @@ func rollbackFixture(t *testing.T) (*Manager, Backup, *rollbackHealthTransport) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	shimName := "docker"
 	shim := "#!/bin/sh\nexec \"$HOSTUPDATE_TEST_BINARY\" -test.run '^TestRollbackDockerHelper$' -- \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(binDir, "docker"), []byte(shim), 0o700); err != nil {
+	if runtime.GOOS == "windows" {
+		shimName = "docker.cmd"
+		shim = "@echo off\r\n\"%HOSTUPDATE_TEST_BINARY%\" -test.run \"^TestRollbackDockerHelper$\" -- %*\r\nexit /b %ERRORLEVEL%\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(binDir, shimName), []byte(shim), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir)

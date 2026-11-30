@@ -9,15 +9,17 @@
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
 | 二开基线 | `origin/main` = `595f525b` | 已发布 `v1.8.7.5`，包含三档分辨率记录 |
-| 上游主线 | `upstream/main` = `732b7c37` | 当前尚未出现 `v1.9.0` 标签 |
+| 上游主线 | `upstream/main` = `a2ecc6a0` | 上游正式标签 `v1.9.0` 已存在 |
 | 分辨率收敛提交 | `e944a2b4` | 客户公开规格为 480P / 720P / 1080P，分别对应 0.4 / 0.9 / 2.0 MP |
-| 算力档位提交 | `1c378175` | 规格行绑定 RunningHub Standard / Plus / Ultra |
-| 当前发布状态 | 等待上游 `v1.9.0` | 不基于旧上游提前发布 |
+| 算力档位提交 | `1c378175`（发布分支 `1b98a6e7`） | 规格行绑定 RunningHub Standard / Plus / Ultra |
+| 当前发布状态 | `codex/release-v1.9.0-final` 已合并并完成专项修复 | 合并提交 `088c03c3`，待最终验证、提交和用户确认后推送发版 |
 | 生产状态 | 未由本轮修改 | 不在代码仓库写入 API Key、数据库、OSS 或服务器配置 |
 
 ### 不能直接当作发布基线的状态
 
-曾在独立发布工作树上把 `1c378175` 与当前上游合并，留下了未完成的冲突。冲突文件为：
+此前的独立发布工作树曾把 `1c378175` 与旧上游合并并留下未完成冲突。该工作树没有作为发布基线使用。当前发布工作树已从 `origin/main` 重新创建，并合入上游正式 `v1.9.0`。
+
+旧工作树涉及的冲突文件为：
 
 - `backend/internal/app/finance.go`
 - `backend/internal/hostupdate/manager.go`
@@ -25,7 +27,7 @@
 - `backend/internal/hostupdate/manager_rollback_test.go`
 - `backend/internal/repository/finance_billing.go`
 
-上游 `v1.9.0` 出现后，应从新的干净基线创建发布工作树，重新合并和逐项核对；不要把这份半成品冲突工作树直接推送或打标签。已有的算力功能提交 `1c378175` 可以作为待合入提交保留。
+当前工作树的合并提交为 `088c03c3`，RunningHub 算力档位已由 `1b98a6e7` 带入。所有未合并文件和冲突标记已清理，生产仍未更新。
 
 ## 已完成的业务改动
 
@@ -98,11 +100,22 @@
 
 ## 变更日志
 
+### 2026-11-30 · 上游 v1.9.0 合并与发布准备
+
+- 原因：上游已正式发布 `v1.9.0`，按 1:1 同步策略创建新的发布工作树并合入作者主线。
+- 上游证据：`upstream/main=a2ecc6a083431886a9b78b5d78dce047fd7c6cc2`，远端 `upstream` 存在 `refs/tags/v1.9.0`；共同基线为 `7da665512f30efeb46fa6f9703aa6472dedadcf1`。
+- 合并状态：发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final`、分支 `codex/release-v1.9.0-final`；合并提交 `088c03c3`，RunningHub 算力档位提交为 `1b98a6e7`（源提交 `1c378175`）。`finance.go`、`hostupdate`、计费仓储、模型能力和短剧协议等双方共同修改文件已逐项处理，当前没有未完成冲突。
+- 适配修复：跟随上游将参考媒体限制字段改为 `MaxTotalVideoDuration` / `MaxTotalAudioDuration` 及对应前端字段；更新短剧尾帧测试回调；Host Updater 正式版本筛选抽成共用函数并跳过 prerelease；Windows 回退测试使用 `.cmd` Docker shim。
+- Schema：上游迁移目标从 `110` 升至 `119`。生产尚未执行迁移。
+- 已验证：`go test ./internal/hostupdate/...` 通过；`go test ./internal/app -run 'TestModelCapability' -count=1` 通过；前端专项测试 171 项、typecheck、生产构建和 lint 已通过；迁移版本匹配已通过。
+- 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 被 `go-sqlite3` stub 拒绝，显式开启 CGO 又缺少 `gcc`；RunningHub 工作台/画布/短剧完整 SQLite 集成、账单恢复并发和 Repository SQLite 恢复需在 Linux 验证环境复核。`scripts/verify-linux.ps1` 的最终提交检查尚未完成。
+- 状态与下一步：尚未推送 `origin/main`，尚未创建影策 `v1.9.0` 标签或 GitHub Release，未部署生产。完成 Linux 验证并提交记录后运行 `bun scripts/cut-release.mjs --dry-run`，正式推送和打标签按用户确认执行。
+
 ### 2026-11-30 · 建立交接入口
 
 - 原因：为新对话提供 RunningHub 二开、上游同步和发版的单一读取入口。
 - 当前代码证据：`origin/main=595f525b`，算力档位提交 `1c378175`，分辨率提交 `e944a2b4`。
-- 上游证据：`upstream/main=732b7c37`，远端没有 `v1.9.0` 标签。
+- 上游证据：当时记录的 `upstream/main=732b7c37`，远端尚未出现 `v1.9.0` 标签。
 - 验证：算力档位专项前端测试、类型检查、Lint 和构建此前已通过；基于 `v1.9.0` 的合并验证尚未执行。
 - 状态：等待上游正式发布；没有推送本轮未完成的合并，也没有修改生产环境。
 
