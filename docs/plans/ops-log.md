@@ -8,7 +8,7 @@
 | --- | --- |
 | 生产版本 | **`v1.8.6`**，Schema **105**（官方素材账本 4/4，五服务 healthy）—— 本轮未执行生产更新 |
 | 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
-| 当前发布提交 | `7e76873c`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；尚未推送、打影策标签或创建 Release |
+| 当前发布提交 | `ba8ec6af`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；main 与 `v1.9.0` 已推送，Release 资产待重跑 |
 | 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
@@ -28,7 +28,9 @@
 - 发布工作树：`E:\zm-ai-canvas-release-v1.9.0-final`，分支 `codex/release-v1.9.0-final`，提交 `7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，工作区干净且无未完成冲突。
 - 业务口径：RunningHub 客户侧统一按次冻结、结算和退款恢复，`usage.taskCostTime`、`consumeCoins`、`consumeMoney` 不参与用户扣费、平台成本或利润计算；当前数据为测试数据，不新增历史运行时计费兼容逻辑。
 - 验证：Linux `verify-linux.ps1` 14 项通过、0 失败、518.6 秒；定向 `TestRunningHubEntryIntegrationDrama` 通过。Web E2E 因无预演台改动跳过，Payment plugin 双架构构建待 CI。
-- 尚未执行：`cut-release --dry-run`、推送 `origin/main`、影策 `v1.9.0` 标签和 GitHub Release、生产后台更新、Docker/systemd 或数据库迁移。
+- 已执行：`cut-release --dry-run`、推送 `origin/main`、推送 `v1.9.0` 标签；main Run `46417078021` Quality checks 和镜像流程成功。
+- 未完成：标签 Run `46417128608` 在 main 验证完成前启动，三个镜像构建因 GHCR 返回 `denied` 失败，`Publish release assets` 被跳过。GitHub Release 四附件、镜像摘要和生产后台更新尚未完成；生产 Docker/systemd 和数据库迁移未执行。
+- 下一步：在标签 Run 页面重跑失败任务，确认复用 main 镜像后上传四个 Release 附件，再记录附件哈希和 CI 结果。
 
 ### RunningHub 纯按次结算决定（2026-11-30）
 

@@ -12,7 +12,7 @@
 | 上游主线 | `upstream/main` = `a2ecc6a0` | 上游正式标签 `v1.9.0` 已存在 |
 | 分辨率收敛提交 | `e944a2b4` | 客户公开规格为 480P / 720P / 1080P，分别对应 0.4 / 0.9 / 2.0 MP |
 | 算力档位提交 | `1c378175`（发布分支 `1b98a6e7`） | 规格行绑定 RunningHub Standard / Plus / Ultra |
-| 当前发布状态 | `codex/release-v1.9.0-final` 已合并并通过最终 Linux 验证 | 当前提交 `7e76873c`，待 `cut-release --dry-run`、推送、打标签和 Release |
+| 当前发布状态 | `v1.9.0` 已推送，main Quality checks 通过 | 标签 Run `46417128608` 的镜像构建因 GHCR 访问拒绝失败，Release 资产待重跑后上传 |
 | 生产状态 | 未由本轮修改 | 不在代码仓库写入 API Key、数据库、OSS 或服务器配置 |
 
 ### 不能直接当作发布基线的状态
@@ -115,6 +115,13 @@
 - 已验证：`TestRunningHubEntryIntegrationDrama` 在 Linux 通过；`scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4` 共 14 项、失败 0 项，用时 518.6 秒；Web E2E 因本次无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。
 - 当前状态：没有未完成合并冲突；上游 `v1.9.0` 已正式发布；影策 `origin/main`、影策标签、GitHub Release 和生产部署尚未执行。
 - 下一步：运行 `bun scripts/cut-release.mjs --dry-run --version v1.9.0 --branch codex/release-v1.9.0-final`，核对条目后推送主线、打正式标签并等待 CI/Release 结果。
+
+### 2026-11-30 · v1.9.0 已推送，标签流水线待重跑
+
+- 已执行：`origin/main` 与 `v1.9.0` 均指向 `ba8ec6afdede9f5d3cf2876f2da82e77034e41f9`；main Run `46417078021` 页面显示成功，标签 Run `46417128608` 已结束。
+- 失败原因：标签 Run 在 main 验证完成前启动，未复用 main 镜像；三个镜像构建的 GHCR 请求返回 `denied`，因此 `Publish release assets` 被跳过。没有代码测试失败，也没有改写标签。
+- 未完成：GitHub Release、Host Updater amd64/arm64、`SHA256SUMS` 和 `docker-compose.deploy.yml` 尚未生成或上传；生产未部署。
+- 下一步：在标签 Run 页面点击一次 “Re-run failed jobs”。重跑应在 main 已成功后复用同一 SHA 镜像，再检查四个附件和正式 Release。
 
 ### 2026-11-30 · 上游 v1.9.0 合并与发布准备
 
