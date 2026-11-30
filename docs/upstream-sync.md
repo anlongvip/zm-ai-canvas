@@ -22,6 +22,8 @@ git merge --no-edit upstream/main
 
 分支名每次使用新的名称。如果合并冲突，逐处核对双方业务语义；没有 Git 冲突也不代表功能兼容。RunningHub Provider、档位配置、实际运行时间结算、取消退款、任务恢复、余额刷新及插件包属于二开范围，必须核对入口、调用方、接口字段和测试。实现范围及真实验收限制见 [RunningHub 第一阶段](plans/runninghub-video-phase1.md)。
 
+每次代码、配置、插件包、测试、上游同步、版本、Release、生产升级、回滚或用户决策发生变化，都要在 [RunningHub 发版交接](plans/runninghub-release-handoff.md) 的「变更日志」追加记录，并同步更新本文的上游 SHA / 版本记录和 `docs/plans/ops-log.md` 的发布证据。交接记录不能写入 API Key、Cookie、密码、数据库内容或签名地址。新对话先读交接文档，再执行 Git 状态核对；不能把旧记录或旧测试结果当作当前版本已验证。
+
 不要仅用版本号比较作者版本与二开版本；以提交关系和实际差异为准。PR #8 从二开 `v1.7.3.8` 基线整合作者提交 `dc035d51`；后续同步同样保留二开自己的版本序列。
 
 ## 推送前验证

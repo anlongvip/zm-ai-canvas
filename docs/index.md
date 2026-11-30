@@ -10,6 +10,10 @@
 - [在线更新与安全回退](content/docs/backend/system-update.mdx)：受管部署条件、安装、备份、迁移和回退。
 - [本地开发](content/docs/backend/local-development.mdx)：宿主机与热更新开发环境。
 
+## 当前项目交接
+
+- [RunningHub 发版交接](plans/runninghub-release-handoff.md)：RunningHub 二开、算力档位、计费与素材入库不变量，上游同步状态，发版步骤和每次变更记录。
+
 ## 设计沉淀
 
 - [短剧拆镜与段间连续性调研](design/short-drama-shot-continuity-research.md)：对照制作台、同类产品和公开 Skill，区分同镜续拍、同场换镜与换场，附真实样片回查方法（调研建议，未实施）。
