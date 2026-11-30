@@ -34,6 +34,7 @@ export type WorkspaceNavItem = {
     title: string;
     icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
     to?: string;
+    href?: string;
     shortcut?: string;
     badge?: string | number;
     action?: "search" | "logout";
@@ -54,6 +55,7 @@ const COLLAPSED_TITLE_KEYS: Record<string, string> = {
     skills: "nav.collapsed.skills",
     plugins: "nav.collapsed.plugins",
     tasks: "nav.collapsed.tasks",
+    writingPlatform: "nav.collapsed.writingPlatform",
 };
 
 function toolItem(slug: NavigationToolSlug, to: string, t: TFunction): WorkspaceNavItem {
@@ -81,6 +83,7 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
                 ...(canUseSkills ? [{ ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") }] : []),
                 ...(features.pluginCenterEnabled ? [{ ...toolItem("plugins", "/plugins", t), title: t("nav.sidebar.plugins") }] : []),
                 ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: HistoryIcon, to: "/tasks" }] : []),
+                ...(features.writingPlatformEnabled ? [{ id: "writingPlatform", title: t("nav.sidebar.writingPlatform"), icon: FileText, href: "https://xie.zhimo.pro/" }] : []),
             ],
         },
     ];
@@ -259,10 +262,27 @@ function NavItem({
 
     // 局部 const：闭包内 TS 保留窄化，供 preload 回调使用。
     const linkTo = item.to;
+    const externalHref = item.href;
 
     return (
         <div className="flex w-full flex-col">
-            {linkTo ? (
+            {externalHref ? (
+                <a
+                    href={externalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-current={isActive ? "page" : undefined}
+                    className={rowClassName}
+                    data-nav-id={item.id}
+                    style={rowStyle}
+                    aria-label={collapsed ? item.title : undefined}
+                    title={collapsed ? item.title : undefined}
+                    onClick={handleClick}
+                >
+                    {activePill}
+                    {rowContent}
+                </a>
+            ) : linkTo ? (
                 <Link
                     to={linkTo}
                     viewTransition

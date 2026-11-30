@@ -2569,6 +2569,16 @@ paths:
       tags: [meta]
       summary: 登录用户读取功能开放状态
       responses: { '200': { description: data.features 包括布尔值 teamsEnabled（默认 false）和 creditsEnabled } }
+  /public/features:
+    get:
+      tags: [meta]
+      security: []
+      summary: 匿名读取公开功能开放状态
+      responses:
+        "200":
+          description: 信封 data.features 只含功能布尔值，不含管理员和更新时间；Cache-Control 为 no-store
+        "500":
+          description: 配置读取失败
   /admin/settings/features:
     get:
       tags: [admin]
@@ -2577,7 +2587,7 @@ paths:
     patch:
       tags: [admin]
       summary: 管理员修改功能开关并记录审计，未提交的字段保持原值
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { teamsEnabled: { type: boolean, default: false }, creditsEnabled: { type: boolean }, welcomeEnabled: { type: boolean } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { teamsEnabled: { type: boolean, default: false }, creditsEnabled: { type: boolean }, welcomeEnabled: { type: boolean }, writingPlatformEnabled: { type: boolean, default: false } } } } } }
       responses: { '200': { description: data.features 为保存后的完整设置 }, '403': { $ref: '#/components/responses/Error' } }
   /public/welcome:
     get:
@@ -4549,7 +4559,7 @@ paths:
     get:
       tags: [auth]
       summary: 当前登录会话
-      description: 登录时 data 包含 user、runtimeLimits、drawingEngine、features 和 referralAvailable（是否显示推广中心入口）。
+      description: 已登录时 data 包含 user、runtimeLimits、drawingEngine、features 和 referralAvailable（是否显示推广中心入口）；匿名时返回 user=null 和仅含功能布尔值的 features，并设置 Cache-Control: no-store。
       responses:
         "200":
           $ref: "#/components/responses/Envelope"

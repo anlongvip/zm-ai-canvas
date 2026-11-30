@@ -172,7 +172,13 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.GET("/auth/session", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {
-			ok(c, gin.H{"user": nil})
+			c.Header("Cache-Control", "no-store")
+			setting, featureErr := svc.FeatureAvailability()
+			if featureErr != nil {
+				failService(c, featureErr)
+				return
+			}
+			ok(c, gin.H{"user": nil, "features": setting.FeatureAvailability})
 			return
 		}
 		publicUser, err := svc.PublicAuthUser(user)

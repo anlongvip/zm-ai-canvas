@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { App, Button, Skeleton } from "antd";
 import { Switch } from "@/pages/admin/ui/controls";
-import { AlertTriangle, ArrowUpRight, Boxes, Clapperboard, Coins, CornerDownRight, History, ImageIcon, MonitorCog, PlugZap, Quote, RadioTower, RefreshCw, ShieldCheck, ShoppingBag, SlidersHorizontal, Video, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Boxes, Clapperboard, Coins, CornerDownRight, FileText, History, ImageIcon, MonitorCog, PlugZap, Quote, RadioTower, RefreshCw, ShieldCheck, ShoppingBag, SlidersHorizontal, Video, Wallet } from "lucide-react";
 
 import { Link } from "react-router";
 
@@ -24,6 +24,7 @@ type FeatureKey =
     | "systemPluginsVisibleToUsers"
     | "imageWorkbenchEnabled"
     | "videoWorkbenchEnabled"
+    | "writingPlatformEnabled"
     | "ecommerceEnabled"
     | "ecommerceVideoEnabled";
 
@@ -60,6 +61,7 @@ const editableFeatureKeys: FeatureKey[] = [
     "inspirationSourcesVisible",
     "imageWorkbenchEnabled",
     "videoWorkbenchEnabled",
+    "writingPlatformEnabled",
     "ecommerceEnabled",
     "ecommerceVideoEnabled",
     "frontendModelsEnabled",
@@ -152,6 +154,13 @@ const featureGroups: FeatureGroup[] = [
                 location: "侧栏 · 创作历史",
                 description: "关闭只隐藏记录页，不会停止生成任务。",
                 icon: <History className="size-4" aria-hidden="true" />,
+            },
+            {
+                key: "writingPlatformEnabled",
+                title: "智墨写作",
+                location: "侧栏 · 资源与工具",
+                description: "开启后显示智墨写作入口，并在新窗口打开写作平台。",
+                icon: <FileText className="size-4" aria-hidden="true" />,
             },
         ],
     },
@@ -541,6 +550,7 @@ function toEditablePayload(features: FeatureAvailability) {
         inspirationSourcesVisible: features.inspirationSourcesVisible,
         imageWorkbenchEnabled: features.imageWorkbenchEnabled,
         videoWorkbenchEnabled: features.videoWorkbenchEnabled,
+        writingPlatformEnabled: features.writingPlatformEnabled,
         ecommerceEnabled: features.ecommerceEnabled,
         ecommerceVideoEnabled: features.ecommerceVideoEnabled,
         frontendModelsEnabled: features.frontendModelsEnabled,
@@ -569,6 +579,7 @@ function parseFeatureAvailability(value: unknown): FeatureAvailability {
         inspirationSourcesVisible: record.inspirationSourcesVisible as boolean,
         imageWorkbenchEnabled: record.imageWorkbenchEnabled as boolean,
         videoWorkbenchEnabled: record.videoWorkbenchEnabled as boolean,
+        writingPlatformEnabled: record.writingPlatformEnabled as boolean,
         ecommerceEnabled: record.ecommerceEnabled as boolean,
         ecommerceVideoEnabled: record.ecommerceVideoEnabled as boolean,
         frontendModelsEnabled: record.frontendModelsEnabled as boolean,

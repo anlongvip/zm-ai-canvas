@@ -549,6 +549,10 @@ export function getFeatureAvailability() {
     return http.get<{ features: FeatureAvailability }>("/features");
 }
 
+export function getPublicFeatureAvailability() {
+    return http.get<{ features: FeatureAvailability }>("/public/features", { session: "public" });
+}
+
 export function getAdminFeatureAvailability() {
     return http.get<{ features: FeatureAvailability }>("/admin/settings/features");
 }
@@ -569,6 +573,7 @@ export function updateAdminFeatureAvailability(
             | "inspirationSourcesVisible"
             | "imageWorkbenchEnabled"
             | "videoWorkbenchEnabled"
+            | "writingPlatformEnabled"
             | "ecommerceEnabled"
             | "ecommerceVideoEnabled"
         >
