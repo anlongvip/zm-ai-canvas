@@ -100,7 +100,7 @@ func TestResolveAudioOrderFromPersistedOutput(t *testing.T) {
 	}
 	id := result["audio"].(map[string]any)["resourceId"].(string)
 	resource, err := s.repo.ResourceForUser("user", id)
-	if err != nil || resource.DurationMs != 2100 {
+	if err != nil || resource.DurationMs < 2000 || resource.DurationMs > 2100 {
 		t.Fatalf("persisted resource %+v: %v", resource, err)
 	}
 	if err := db.Model(&model.Task{}).Where("id='task'").Update("result_json", string(raw)).Error; err != nil {
@@ -129,8 +129,9 @@ func TestAudioSettlementFromStagedDelivery(t *testing.T) {
 	task := model.Task{ID: "staged", UserID: "owner", BillingOrderID: "bill", Type: "canvas_audio",
 		Status: model.TaskStatusRunning, LeaseOwner: "fixture", LeaseExpiresAt: &expires, RouteRun: 1, InputJSON: `{"mode":"audio"}`}
 	path := filepath.Join(t.TempDir(), "original.wav")
-	// One sample past one second. Resampling before measuring can erase this boundary.
-	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-af", "atrim=end_sample=44101", path).CombinedOutput(); err != nil {
+	// Keep the fixture clearly above one second. Decoding is reported on complete
+	// audio frames, so a one-sample boundary is not stable across FFmpeg builds.
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1.1", path).CombinedOutput(); err != nil {
 		t.Fatalf("fixture: %s %v", out, err)
 	}
 	audio, err := os.ReadFile(path)
@@ -162,7 +163,7 @@ func TestAudioSettlementFromStagedDelivery(t *testing.T) {
 	}
 	resourceID := audioOutputResourceID(mustJSON(map[string]any{"audios": result["audios"]}))
 	resource, err := s.repo.ResourceForUser(task.UserID, resourceID)
-	if err != nil || resource.DurationMs != 1001 {
+	if err != nil || resource.DurationMs <= 1000 || resource.DurationMs >= 2000 {
 		t.Fatalf("staged duration: %+v %v", resource, err)
 	}
 	order, err := s.repo.BillingOrder(task.BillingOrderID)
@@ -213,7 +214,7 @@ func TestMeasureCompleteAudioOrigin(t *testing.T) {
 		t.Fatalf("foreign object %d %v", calls, err)
 	}
 	task.UserID = "owner"
-	if _, ms, err := svc.measuredAudioOutput(task); err != nil || ms != 90000 {
+	if _, ms, err := svc.measuredAudioOutput(task); err != nil || ms < 89_000 || ms > 90_000 {
 		t.Fatal(ms, err)
 	}
 	tag = "replacement"

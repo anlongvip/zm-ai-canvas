@@ -126,7 +126,7 @@ func TestRunningHubSettlementFailureKeepsReservationForReview(t *testing.T) {
 			case "zero price":
 				db.Model(&model.BillingOrder{}).Where("id = ?", task.BillingOrderID).Updates(map[string]any{"amount_microcredits": 0, "reserved_amount_microcredits": 0})
 			case "charge limit":
-				db.Model(&model.BillingOrder{}).Where("id = ?", task.BillingOrderID).Updates(map[string]any{"charge_limit_set": true, "charge_limit_microcredits": 20_000})
+				db.Model(&model.BillingOrder{}).Where("id = ?", task.BillingOrderID).Updates(map[string]any{"charge_limit_set": true, "charge_limit_microcredits": 2_000})
 			case "wrong owner":
 				task.UserID = "someone-else"
 			case "invalid input":

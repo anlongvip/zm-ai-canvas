@@ -354,6 +354,7 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 	settings.Models.Video = DramaModelChoice{ChannelID: "channel", ModelKey: runninghub.WorkflowID}
 	settings.AspectRatio, settings.VideoResolution, settings.VideoContinuity = "16:9", "1080p", DramaContinuityParallel
 	settings.MediaMode, settings.ReviewMode, settings.Concurrency = DramaMediaAuto, DramaReviewAuto, 1
+	settings.Storyboard.SegmentSeconds = 5
 	settingsJSON, err := json.Marshal(settings)
 	if err != nil {
 		t.Fatal(err)
