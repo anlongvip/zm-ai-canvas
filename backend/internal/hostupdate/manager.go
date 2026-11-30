@@ -465,6 +465,10 @@ func (m *Manager) runRollback(targetVersion string, backup Backup, automatic boo
 		m.finishRollbackFailure(automatic, err)
 		return
 	}
+	if err := m.compose(m.composePath(), targetVersion, 2*time.Minute, nil, "config", "--quiet"); err != nil {
+		m.finishRollbackFailure(automatic, fmt.Errorf("校验旧 Compose 配置：%w", err))
+		return
+	}
 	if err := m.restoreDatabase(backup); err != nil {
 		m.finishRollbackFailure(automatic, err)
 		return
@@ -509,6 +513,29 @@ func (m *Manager) finishRollbackFailure(automatic bool, err error) {
 	m.state.Operation.RollbackError = safeOperationError(err)
 	m.appendLogLocked(PhaseManualIntervention, "自动回退未能完成；不会继续启动业务服务，需要人工介入")
 	_ = m.saveStateLocked()
+}
+
+func (m *Manager) restorePreviousVersion(targetVersion string, backup Backup) error {
+	// 只有前置恢复全部成功，才允许旧服务接触恢复后的数据库。
+	if err := m.compose(m.composePath(), targetVersion, 5*time.Minute, nil, "stop", "web", "backend", "yingce-agent"); err != nil {
+		return fmt.Errorf("停止待回退服务：%w", err)
+	}
+	if err := replaceFile(m.previousComposePath(), m.composePath(), 0o600); err != nil {
+		return fmt.Errorf("恢复旧 Compose 配置：%w", err)
+	}
+	if err := replaceFile(m.previousEnvPath(), m.envPath(), 0o600); err != nil {
+		return fmt.Errorf("恢复旧部署环境：%w", err)
+	}
+	if err := m.compose(m.composePath(), targetVersion, 2*time.Minute, nil, "config", "--quiet"); err != nil {
+		return fmt.Errorf("校验旧 Compose 配置：%w", err)
+	}
+	if err := m.restoreDatabase(backup); err != nil {
+		return err
+	}
+	if err := m.compose(m.composePath(), targetVersion, m.config.StepTimeout, nil, "up", "-d", "--pull", "never", "--remove-orphans", "--wait", "--wait-timeout", "600"); err != nil {
+		return err
+	}
+	return m.verifyHealthy(targetVersion)
 }
 
 func (m *Manager) snapshotLocked() Status {
