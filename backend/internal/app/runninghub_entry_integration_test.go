@@ -411,7 +411,7 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 			break
 		}
 	}
-	if !strings.Contains(upstreamPrompt, "参考图1：Sphere") {
+	if !strings.Contains(upstreamPrompt, "随附参考图：Sphere") {
 		t.Fatalf("RunningHub prompt lost its reference image binding: %q", upstreamPrompt)
 	}
 	resourceID, _ := taskOutputResource(task.ResultJSON, task.Type)
