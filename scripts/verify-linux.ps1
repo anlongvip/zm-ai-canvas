@@ -47,6 +47,9 @@ cd "`$root"
 bun scripts/verify-before-push.mjs --jobs $Jobs
 "@
 
+# WSL 的 bash 不接受 here-string 中由 Windows 脚本换行带入的回车字符。
+$bash = $bash -replace "`r`n", "`n"
+
 try {
     $bash | & wsl.exe -d $Distro -- bash -s 2>&1 | Tee-Object -FilePath $logPath
     if ($LASTEXITCODE -ne 0) { throw "Linux 验证失败，日志：$logPath" }
