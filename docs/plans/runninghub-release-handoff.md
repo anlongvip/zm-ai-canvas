@@ -4,16 +4,16 @@
 
 ## 当前快照
 
-更新时间：2026-11-30
+更新时间：2026-12-01
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 二开基线 | `origin/main` = `595f525b` | 已发布 `v1.8.7.5`，包含三档分辨率记录 |
+| 二开基线 | 发布前主线 = `144673e0` | `v1.9.0` 发布后补充远端流水线状态记录；标签代码提交为 `ba8ec6af` |
 | 上游主线 | `upstream/main` = `a2ecc6a0` | 上游正式标签 `v1.9.0` 已存在 |
 | 分辨率收敛提交 | `e944a2b4` | 客户公开规格为 480P / 720P / 1080P，分别对应 0.4 / 0.9 / 2.0 MP |
 | 算力档位提交 | `1c378175`（发布分支 `1b98a6e7`） | 规格行绑定 RunningHub Standard / Plus / Ultra |
-| 当前发布状态 | `v1.9.0` 已推送，main Quality checks 通过 | 标签 Run `46417128608` 的镜像构建因 GHCR 访问拒绝失败，Release 资产待重跑后上传 |
-| 生产状态 | 未由本轮修改 | 不在代码仓库写入 API Key、数据库、OSS 或服务器配置 |
+| 当前发布状态 | `v1.9.0` 正式 Release 已发布 | main Run `46417078021` 与标签 Run `46417128608` 均成功；四项 Release 附件齐全 |
+| 生产状态 | 未由本轮修改 | 生产仍待管理员在后台手动检查更新；不在代码仓库写入 API Key、数据库、OSS 或服务器配置 |
 
 ### 不能直接当作发布基线的状态
 
@@ -122,6 +122,18 @@
 - 失败原因：标签 Run 在 main 验证完成前启动，未复用 main 镜像；三个镜像构建的 GHCR 请求返回 `denied`，因此 `Publish release assets` 被跳过。没有代码测试失败，也没有改写标签。
 - 未完成：GitHub Release、Host Updater amd64/arm64、`SHA256SUMS` 和 `docker-compose.deploy.yml` 尚未生成或上传；生产未部署。
 - 下一步：在标签 Run 页面点击一次 “Re-run failed jobs”。重跑应在 main 已成功后复用同一 SHA 镜像，再检查四个附件和正式 Release。
+
+### 2026-12-01 · v1.9.0 正式 Release 完成
+
+- 标签代码提交：`v1.9.0` 指向 `ba8ec6afdede9f5d3cf2876f2da82e77034e41f9`；发布后主线当前为 `144673e09cd39c503c3115679ace8e93fa4f716b`，只包含本次发布证据文档。
+- 远端验证：main Run `46417078021` 成功；标签 Run `46417128608` 第 3 次尝试成功，三个镜像构建、三个 manifest 发布和 `Publish release assets` 均成功。此前 GHCR `denied` 失败通过重跑解决，标签未重写。
+- GitHub Release：`v1.9.0` 于 2026-12-01 00:24（GMT+8）正式发布，四项附件齐全：
+  - `docker-compose.deploy.yml`，5.71 KB，`sha256:fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`
+  - `open-ai-canvas-host-updater-linux-amd64`，6.59 MB，`sha256:5d042e7dfa746fa1569dec06abdb2472662068187e717030788a0fe905b414d4`
+  - `open-ai-canvas-host-updater-linux-arm64`，6.13 MB，`sha256:64bcf5a0f6261a67c4d25bd331bdfdcf071ff4b19467a9a32c7f640940d928be`
+  - `SHA256SUMS`，212 Bytes，`sha256:ffbf4e550831d63679fe177cf3a9a8f53e89524cd4c22e817a61b6efc0b95b73`
+- 未验证：三张 GHCR 业务镜像的精确 digest。当前 Windows 环境没有 Docker CLI，匿名 Registry/API 查询分别受工具缺失和 GitHub API 速率限制影响；Actions 页面已显示三个 manifest 发布任务成功。
+- 生产状态：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。下一步由管理员在后台检查更新，升级前核对磁盘、备份、活动任务和当前三镜像 digest，升级后核对 Schema `110 → 119`、五服务健康和任务访问。
 
 ### 2026-11-30 · 上游 v1.9.0 合并与发布准备
 

@@ -2,13 +2,13 @@
 
 本文件记录跨会话的现状、决定与待办。新会话先读这里，再读 `AGENTS.md` §10 / §10.7。
 
-## 当前状态（2026-11-30）
+## 当前状态（2026-12-01）
 
 | 项 | 值 |
 | --- | --- |
-| 生产版本 | **`v1.8.6`**，Schema **105**（官方素材账本 4/4，五服务 healthy）—— 本轮未执行生产更新 |
+| 最近已验证生产版本 | **`v1.8.6`**，Schema **105**（2026-11-18 核对时官方素材账本 4/4、五服务 healthy）；本轮未读取线上状态 |
 | 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
-| 当前发布提交 | `ba8ec6af`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；main 与 `v1.9.0` 已推送，Release 资产待重跑 |
+| 当前发布提交 | 标签 `v1.9.0` 为 `ba8ec6af`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；发布后在主线追加发布证据 |
 | 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
@@ -21,7 +21,15 @@
 - Schema：`110 → 119`，涉及兑换与积分池、短剧分集与制作方案、请求协议快照、视频剪点和 MCP 模板。生产尚未迁移。
 - 已验证：`go test ./internal/hostupdate/...`、模型能力专项、前端专项 171 项、typecheck、生产构建、lint、迁移版本匹配、RunningHub 入口测试均通过；最终提交 `7e76873c` 在 Linux 验证环境运行 `scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4` 共 14 项、失败 0 项，用时 518.6 秒。Web E2E 因无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。
 - 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 无法运行，开启 CGO 时缺少 `gcc`；`cut-release --dry-run`、影策远端 CI/Release 附件、镜像摘要和生产更新仍未验证。
-- 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。下一步运行 `cut-release --dry-run`，核对后推送主线和正式标签。
+- 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。下一步由管理员在后台检查更新并按升级前后清单验收。
+
+## v1.9.0 正式 Release（2026-12-01 00:24）
+
+- 标签代码提交：`v1.9.0` → `ba8ec6afdede9f5d3cf2876f2da82e77034e41f9`；发布后主线补充证据提交 `144673e09cd39c503c3115679ace8e93fa4f716b`。
+- GitHub Actions：main Run `46417078021` 成功；标签 Run `46417128608` 第 3 次尝试成功，三个镜像构建、三个 manifest 发布及 Release 资产作业全部成功。首次尝试的 GHCR `denied` 已通过重跑解决。
+- Release 附件：`docker-compose.deploy.yml` 5.71 KB，`sha256:fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 6.59 MB，`sha256:5d042e7dfa746fa1569dec06abdb2472662068187e717030788a0fe905b414d4`；Host Updater arm64 6.13 MB，`sha256:64bcf5a0f6261a67c4d25bd331bdfdcf071ff4b19467a9a32c7f640940d928be`；`SHA256SUMS` 212 Bytes，`sha256:ffbf4e550831d63679fe177cf3a9a8f53e89524cd4c22e817a61b6efc0b95b73`。
+- 未验证：三张 GHCR 业务镜像的精确 digest。Windows 本机无 Docker CLI，匿名 GitHub API 查询受速率限制；Actions 页面已确认对应 manifest 发布任务成功。
+- 生产动作：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。最近一次有记录的生产状态为 `v1.8.6` / Schema `105`（2026-11-18），本轮未重新核对线上；管理员可在后台手动检查更新，升级后需核对 Schema `119`、五服务健康、三镜像 digest 和任务访问。
 
 ## v1.9.0 最终验证记录（2026-11-30）
 

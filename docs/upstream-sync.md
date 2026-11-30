@@ -50,11 +50,11 @@ PR 通过和合入不等于生产已更新。发布使用自己仓库构建的�
 
 逐项核对并处理了 `finance.go`、Host Updater、计费仓储、模型能力、短剧协议和任务恢复相关共同修改。上游将参考媒体限制字段统一为总时长字段，二开默认配置、前端配置和短剧测试替身已同步；Host Updater 继续只选择正式版本并跳过 prerelease。当前内测数据均为测试数据，RunningHub 新订单只按 `fixed_request` 结算，不读取或计算 `taskCostTime` 成本；上游 `usage` 仅保留作审计。Schema 从 110 升至 119，生产迁移尚未执行。
 
-验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过；本次固定价改动的 provider 专项、RunningHub 系统专项、短剧入口断言和后端空跑编译通过。最终在 Linux 验证环境运行 `scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4`，14 项全部通过、失败 0 项，用时 518.6 秒。Web E2E 因本次无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。Windows 本机 SQLite 集成路径仍因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 无法运行，开启 CGO 时缺少 C 编译器。当前尚未推送、打影策标签、创建 Release 或部署生产。
+验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过；本次固定价改动的 provider 专项、RunningHub 系统专项、短剧入口断言和后端空跑编译通过。最终在 Linux 验证环境运行 `scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4`，14 项全部通过、失败 0 项，用时 518.6 秒。Web E2E 因本次无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。Windows 本机 SQLite 集成路径仍因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 无法运行，开启 CGO 时缺少 C 编译器。影策 `v1.9.0` 标签与 GitHub Release 已创建，生产未更新；远端 CI 与附件状态见下文。
 
 最终验证提交为 `7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，其父提交为 `e89684c8b490b02b392b0032011a0dba0038ad3b`。发版提交为 `ba8ec6afdede9f5d3cf2876f2da82e77034e41f9`，已推送 `origin/main` 和 `v1.9.0`。该提交只更新 RunningHub 短剧入口测试对上游实际提示词 `随附参考图：Sphere` 的断言，并补充发布元数据，没有改变业务逻辑。
 
-远端状态：main Run `46417078021` 已成功；标签 Run `46417128608` 因在 main 验证完成前启动，三个镜像构建收到 GHCR `denied`，`Publish release assets` 被跳过。标签未重写，GitHub Release 与四个正式附件尚未完成，需在该 Run 页面重跑失败任务后复核。
+远端状态：main Run `46417078021` 已成功。标签 Run `46417128608` 第 3 次尝试已成功，三个镜像构建、三个 manifest 发布和 `Publish release assets` 均成功。该 Run 的首次尝试曾因 GHCR `denied` 失败，重跑未改写标签。GitHub Release `v1.9.0` 已于 2026-12-01 00:24（GMT+8）正式发布，四项附件摘要如下：`docker-compose.deploy.yml` 为 `sha256:fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`，Host Updater amd64 为 `sha256:5d042e7dfa746fa1569dec06abdb2472662068187e717030788a0fe905b414d4`，Host Updater arm64 为 `sha256:64bcf5a0f6261a67c4d25bd331bdfdcf071ff4b19467a9a32c7f640940d928be`，`SHA256SUMS` 为 `sha256:ffbf4e550831d63679fe177cf3a9a8f53e89524cd4c22e817a61b6efc0b95b73`。三张 GHCR 业务镜像的精确 digest 未独立核对，Actions 页面只读确认 manifest 发布成功；生产未部署。
 
 上一轮：以 `origin/main` 的 `v1.8.3`（`94023796`）为基线，合并作者 `ee6c0ee2..c8d274f4`（作者 v1.8.4 与 v1.8.4.1）共 65 个提交、923 个文件，Schema 由 92 升至 98；合并冲突 2 处（Agent 画布事件测试的注释、模型能力保存路径），`model_capability.go` 按上游「已保存能力由管理员决定、型号建议只构造默认配置」处理并保留 RunningHub 档位校验。
 
