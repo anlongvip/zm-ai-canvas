@@ -1365,3 +1365,11 @@
   - 新增 `pages/admin/settings/ark-assets/`：素材组表（统计、类型 / 归属 / 授权状态筛选、详情抽屉、新建弹窗含平台真人 H5 认证）、上传审核表（批量通过 / 驳回）、授权用户选择和本页样式。只使用后台 UI 组件与 `--admin-*` token。
 - 修改前副本：无单独副本，回滚按本批描述恢复页面文件并删除 `ark-assets/` 目录。
 - 验证：`tsc --noEmit`、`bun run lint`、`bun test` 全量通过，`admin-ui-regressions` 已同步第 3、4 节标题断言。未做浏览器验收。
+
+## 批次 145：RunningHub 规格行配置上游算力
+
+- 目的：让管理员在同一条 RunningHub 视频规格中同时选择客户分辨率和上游算力档位；算力只影响命中后的 RunningHub 执行参数，不改变客户规格匹配。
+- 涉及文件：`web/src/pages/admin/components/channel-model-price-tier-fields.tsx`、`web/src/pages/admin/components/channel-model-editor-form.ts`、`web/test/channel-model-editor-form.test.ts`。
+- 具体改动：按规格定价时把「上游算力」放进分辨率匹配网格；默认价格档仍可单独配置；选项为跟随模型默认、Standard（24G）、Plus（48G）、Ultra（84G）。
+- 修改前副本：`.local/ui-change-backups/runninghub-execution-tier-v1.8.7.5/`，来自本批修改前 `HEAD`；各文件 SHA-256 见该目录对应文件哈希记录。
+- 验证：待本批前端类型检查、专项测试和真实管理页亮暗主题截图验收；未执行真实 RunningHub 生成任务。

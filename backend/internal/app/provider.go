@@ -449,13 +449,15 @@ func (s *Service) resolveProviderConfig(config providerConfig, task *model.Task)
 			return providerConfig{}, InvalidModelSelection("指定的模型能力配置无效，请联系管理员")
 		}
 	}
-	config.CapabilityConfig = profile
 	providerModelKey := strings.TrimPrefix(strings.TrimSpace(config.ProviderModelKey), "models/")
+	var matchedTier *model.ChannelModelPriceTier
 	if !config.pinned && config.PriceTierID != "" {
 		matched := false
-		for _, tier := range channelModel.PriceTiers {
+		for index := range channelModel.PriceTiers {
+			tier := &channelModel.PriceTiers[index]
 			if tier.ID == config.PriceTierID && tier.Enabled && tier.PriceConfigured {
 				providerModelKey = firstNonEmpty(providerModelKey, tier.ProviderModelKey)
+				matchedTier = tier
 				matched = true
 				break
 			}
@@ -466,6 +468,16 @@ func (s *Service) resolveProviderConfig(config providerConfig, task *model.Task)
 	} else if !config.pinned && modelKey != "" && requestedModel != "" && modelKey != requestedModel {
 		return providerConfig{}, errors.New("系统渠道模型标识不一致")
 	}
+	if matchedTier != nil && channelModel.Protocol == model.ChannelInterfaceRunningHubVideo && profile != nil && profile.Video != nil {
+		executionTier, tierErr := runningHubExecutionTierFromSelector(model.DecodeSKUSelector(matchedTier.SelectorJSON))
+		if tierErr != nil {
+			return providerConfig{}, InvalidModelSelection("指定的模型规格算力档位无效")
+		}
+		if executionTier != "" {
+			profile.Video.ExecutionTier = executionTier
+		}
+	}
+	config.CapabilityConfig = profile
 	config.InterfaceType = string(channelModel.Protocol)
 	config.APIFormat = channelAPIFormatForProtocol(channel.APIFormat, channelModel.Protocol)
 	config.BaseURL = channel.BaseURL

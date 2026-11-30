@@ -116,7 +116,7 @@ export function batchChannelModelUpdates(items: ChannelModel[], draft: ChannelMo
                     priceCurrency: values.priceCurrency,
                     referenceVideoBilling: values.referenceVideoBilling,
                     // 空上游型号沿用各自模型；不能把源模板 SKU 复制到目标模型。
-                    priceTiers: values.priceTiers.map((tier) => priceTierPayloadFromForm(values.capability, tier, "", values.capabilityConfig)),
+                    priceTiers: values.priceTiers.map((tier) => priceTierPayloadFromForm(values.capability, tier, "", values.capabilityConfig, values.protocol)),
                 };
             }
             return [update()];

@@ -233,7 +233,7 @@ export function ChannelModelEditor({
                 protocol: values.protocol,
                 protocolRelease: values.protocolRelease,
                 protocolSelectionExplicit: explicitProtocol.current && (!editing || editing.protocol !== values.protocol),
-                priceTiers: values.priceTiers.map((tier) => priceTierPayloadFromForm(values.capability, tier, upstreamModel, capabilityConfig)),
+                priceTiers: values.priceTiers.map((tier) => priceTierPayloadFromForm(values.capability, tier, upstreamModel, capabilityConfig, values.protocol)),
                 priceCurrency: values.priceCurrency || "credits",
                 referenceVideoBilling: values.capability === "video" && values.referenceVideoBilling === true,
                 enabled: values.enabled !== false,

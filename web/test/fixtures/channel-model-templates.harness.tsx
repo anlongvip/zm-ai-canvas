@@ -642,7 +642,7 @@ function savedModel(values = draft()): ChannelModel {
         createdAt: "",
         updatedAt: "",
         priceTiers: values.priceTiers.map((tier, index) => ({
-            ...priceTierPayloadFromForm(values.capability, tier, values.modelKey, values.capabilityConfig),
+            ...priceTierPayloadFromForm(values.capability, tier, values.modelKey, values.capabilityConfig, values.protocol),
             id: `tier-${index}`,
             channelModelId: "model-1",
             selectorKey: "{}",

@@ -314,6 +314,11 @@ describe("pricing write validation", () => {
         expect(() => validateChannelModelPrices({ ...draft, priceTiers: [defaultPriceTier("advanced")] })).toThrow("匹配条件");
         expect(() => validateChannelModelPrices({ ...draft, priceTiers: [{ ...defaultPriceTier("advanced"), operation: "text_to_video" }] })).toThrow("不匹配");
     });
+    test("validates RunningHub compute tiers independently from the public resolution selector", () => {
+        const runningHub = { ...draft, capability: "video" as const, protocol: "runninghub-workflow-video" };
+        expect(() => validateChannelModelPrices({ ...runningHub, priceTiers: [{ ...defaultPriceTier("advanced"), resolution: "1080p", executionTier: "plus" }] })).not.toThrow();
+        expect(() => validateChannelModelPrices({ ...runningHub, priceTiers: [{ ...defaultPriceTier("advanced"), resolution: "1080p", executionTier: "invalid" as never }] })).toThrow("算力");
+    });
     test("rejects invalid active prices rather than silently sending zero", () => {
         for (const unitPrice of [NaN, Infinity, -1, 1000001, null, undefined]) {
             expect(() => validateChannelModelPrices({ ...draft, priceTiers: [{ ...defaultPriceTier(), unitPrice: unitPrice as number }] })).toThrow("有效数值");

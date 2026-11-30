@@ -197,6 +197,7 @@ func publicLogicalModelPriceTiers(cached cachedLogicalModel) []PublicLogicalMode
 					continue
 				}
 			}
+			delete(selector, runningHubExecutionTierSelectorKey)
 			_, selectorKey, selectorErr := model.CanonicalSKUSelector(selector)
 			if selectorErr != nil {
 				continue

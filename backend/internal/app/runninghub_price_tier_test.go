@@ -1,9 +1,11 @@
 package app
 
 import (
+	"fmt"
 	"testing"
 
 	"yingce/backend/internal/model"
+	protocolcontract "yingce/backend/internal/protocol"
 )
 
 func TestRunningHubSaleMatchesActualResolution(t *testing.T) {
@@ -23,6 +25,94 @@ func TestRunningHubSaleMatchesActualResolution(t *testing.T) {
 		if tier, err := s.channelModelPriceTierForBilling(channel, id, "video", intent); err != nil || tier == nil || tier.ID != "720" {
 			t.Fatalf("expected 720p price tier, got %#v, %v", tier, err)
 		}
+	}
+}
+
+func TestRunningHubPriceTierExecutionConfigIsNotAMatchCondition(t *testing.T) {
+	protocol := string(model.ChannelInterfaceRunningHubVideo)
+	selector, _, _, err := normalizeChannelModelTierSelectorForProtocol("video", ChannelModelPriceTierRequest{Selector: map[string]string{"vquality": "1080p", runningHubExecutionTierSelectorKey: "PLUS"}}, protocol)
+	if err != nil || selector["vquality"] != "1080p" || selector[runningHubExecutionTierSelectorKey] != "plus" {
+		t.Fatalf("normalized selector = %#v, %v", selector, err)
+	}
+	if matchedSelector := skuSelectorForTier(model.ChannelModelPriceTier{SelectorJSON: `{"vquality":"1080p","executionTier":"plus"}`}); len(matchedSelector) != 1 || matchedSelector["vquality"] != "1080p" {
+		t.Fatalf("execution tier leaked into price matching: %#v", matchedSelector)
+	}
+	if _, _, _, err := normalizeChannelModelTierSelectorForProtocol("video", ChannelModelPriceTierRequest{Selector: map[string]string{runningHubExecutionTierSelectorKey: "plus"}}, string(model.ChannelInterfaceVolcengineArkVideo)); err == nil {
+		t.Fatal("accepted RunningHub execution tier on a different protocol")
+	}
+	if _, _, _, err := normalizeChannelModelTierSelectorForProtocol("image", ChannelModelPriceTierRequest{Selector: map[string]string{runningHubExecutionTierSelectorKey: "plus"}}, string(model.ChannelInterfaceRunningHubImage), []protocolcontract.ImageParameter{{Name: "size", Type: "string", Values: []any{"1:1"}}}); err == nil {
+		t.Fatal("accepted RunningHub execution tier on an image selector")
+	}
+
+	channel := model.ChannelModel{Protocol: model.ChannelInterfaceRunningHubVideo, PriceTiers: []model.ChannelModelPriceTier{
+		{ID: "1080", SelectorJSON: `{"vquality":"1080p","executionTier":"plus"}`, PriceConfigured: true, Enabled: true},
+		{ID: "720", SelectorJSON: `{"vquality":"720p","executionTier":"standard"}`, PriceConfigured: true, Enabled: true},
+	}}
+	for resolution, want := range map[string]string{"1080p": "1080", "720p": "720"} {
+		matched := channelModelPriceTierForIntent(channel, ModelRequestIntent{Capability: "video", Options: map[string]any{"vquality": resolution}})
+		if matched == nil || matched.ID != want {
+			t.Fatalf("resolution %s matched %#v, want %s", resolution, matched, want)
+		}
+	}
+}
+
+func TestRunningHubPriceTiersCannotDuplicatePublicSpecWithDifferentExecutionTier(t *testing.T) {
+	profile := DefaultModelCapabilityConfigForModel(string(model.ChannelInterfaceRunningHubVideo), "workflow")
+	config, err := NormalizeModelCapabilityConfigForModel("video", string(model.ChannelInterfaceRunningHubVideo), "workflow", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeTier := func(resolution, executionTier string) ChannelModelPriceTierRequest {
+		return ChannelModelPriceTierRequest{
+			Selector:    map[string]string{"vquality": resolution, runningHubExecutionTierSelectorKey: executionTier},
+			BillingMode: "fixed_request", UnitPriceMicrocredits: 1_000_000, PriceConfigured: true,
+		}
+	}
+	id := 0
+	nextID := func(prefix string) (string, error) {
+		id++
+		return fmt.Sprintf("%s-%d", prefix, id), nil
+	}
+
+	_, err = normalizeChannelModelPriceTiersWithIDs(ChannelModelRequest{CapabilityConfig: config, PriceTiers: []ChannelModelPriceTierRequest{
+		makeTier("1080p", "plus"), makeTier("1080p", "ultra"),
+	}}, "video", model.ChannelInterfaceRunningHubVideo, "workflow", nextID)
+	if err == nil {
+		t.Fatal("accepted duplicate 1080p price rules distinguished only by execution tier")
+	}
+
+	tiers, err := normalizeChannelModelPriceTiersWithIDs(ChannelModelRequest{CapabilityConfig: config, PriceTiers: []ChannelModelPriceTierRequest{
+		makeTier("480p", "standard"), makeTier("720p", "standard"), makeTier("1080p", "plus"),
+	}}, "video", model.ChannelInterfaceRunningHubVideo, "workflow", nextID)
+	if err != nil || len(tiers) != 3 {
+		t.Fatalf("distinct resolution price tiers = %#v, %v", tiers, err)
+	}
+	if batchSelectorsOverlapAtSamePriority(
+		map[string]string{"vquality": "1080p", runningHubExecutionTierSelectorKey: "plus"},
+		map[string]string{"vquality": "1080p", runningHubExecutionTierSelectorKey: "ultra"},
+	) == false {
+		t.Fatal("same public resolution with different compute tiers did not overlap")
+	}
+}
+
+func TestRunningHubPriceTierExecutionTierIsPinnedIntoTaskCapabilitySnapshot(t *testing.T) {
+	profile := DefaultModelCapabilityConfigForModel(string(model.ChannelInterfaceRunningHubVideo), "workflow")
+	rawConfig := mustEncodeModelCapabilityConfig(t, profile)
+	channelModel := &model.ChannelModel{
+		Protocol: model.ChannelInterfaceRunningHubVideo, Capability: "video", CapabilityConfigJSON: rawConfig,
+		PriceTiers: []model.ChannelModelPriceTier{{ID: "tier-1080", SelectorJSON: `{"vquality":"1080p","executionTier":"plus"}`, PriceConfigured: true, Enabled: true}},
+	}
+	snapshot, err := channelModelCapabilitySnapshotForPriceTier(channelModel, "tier-1080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := DecodeModelCapabilityConfig(snapshot)
+	if err != nil || resolved.Video == nil || resolved.Video.ExecutionTier != "plus" {
+		t.Fatalf("task capability snapshot = %#v, %v", resolved, err)
+	}
+
+	if _, err := channelModelCapabilitySnapshotForPriceTier(channelModel, "missing"); err == nil {
+		t.Fatal("accepted a missing RunningHub price tier")
 	}
 }
 

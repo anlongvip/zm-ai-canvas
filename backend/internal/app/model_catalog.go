@@ -236,10 +236,12 @@ func (s *Service) sanitizeChannelModel(cm *model.ChannelModel) (PublicChannelMod
 				continue
 			}
 		}
+		selector := model.DecodeSKUSelector(tier.SelectorJSON)
+		delete(selector, runningHubExecutionTierSelectorKey)
 		publicTiers = append(publicTiers, PublicChannelModelPriceTier{
 			ImagePricing:                     tier.ImagePricing,
 			ID:                               tier.ID,
-			Selector:                         model.DecodeSKUSelector(tier.SelectorJSON),
+			Selector:                         selector,
 			Resolution:                       tier.Resolution,
 			VideoSeconds:                     tier.VideoSeconds,
 			BillingMode:                      tier.BillingMode,

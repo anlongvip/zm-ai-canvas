@@ -84,7 +84,7 @@ export function ModelCapabilityEditor({ value, onChange, protocol, definition, c
         <>
             <VideoOperationOptions profile={profile} suggested={preset?.operations} disabled={disabled} update={update} />
             {protocol === "runninghub-workflow-video" ? (
-                <Field label="算力档位（与此模型价格对应）">
+                <Field label="默认算力档位">
                     <Select
                         className="w-full"
                         disabled={disabled}
@@ -107,7 +107,7 @@ export function ModelCapabilityEditor({ value, onChange, protocol, definition, c
             </button>
         ) : null;
     const autoDLSpecFields = <AutoDLScreenSpecFields profile={profile} workflow={workflow} disabled={disabled} onChange={(video) => onChange?.({ version: 1, video })} />;
-    const screenFields = autoDL ? autoDLSpecFields : <VideoCapabilityOptions profile={profile} preset={preset} output={output} disabled={disabled} resolutionDisabled={protocol === "runninghub-workflow-video"} update={update} />;
+    const screenFields = autoDL ? autoDLSpecFields : <VideoCapabilityOptions profile={profile} preset={preset} output={output} disabled={disabled} update={update} />;
     const outputFields = (
         <div className="grid gap-3 sm:grid-cols-2">
             {output?.generateAudio !== false || profile.generateAudio.supported ? (

@@ -244,6 +244,7 @@ export function validateChannelModelPrices(values: Pick<ChannelModelFormValues, 
         };
         if (!tier.matchMode) fail("请选择价格规则适用范围");
         if (!["fixed_request", "per_second", "token", "image_usage"].includes(tier.billingMode)) fail("请选择计费方式");
+        if (capability === "video" && protocol === "runninghub-workflow-video" && !["*", "standard", "plus", "ultra"].includes(tier.executionTier || "*")) fail("RunningHub 上游算力档位无效");
         if (tier.billingMode === "image_usage" && (capability !== "image" || !validImagePricingForm(tier.imagePricing))) fail("请配置完整有效的图片用量价格");
         if (tier.billingMode === "image_usage" && tier.costConfigured && !validImagePricingForm(tier.costImagePricing)) fail("请配置完整有效的图片用量成本价");
         if (tier.billingMode === "per_second" && capability !== "video" && capability !== "audio") fail("按秒计费仅支持视频或音频，请重新选择计费方式并核对价格");

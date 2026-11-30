@@ -130,6 +130,19 @@ export function PriceTierFields({
                     </Form.Item>
                 </section>
                 <div className={`admin-price-tier-workspace ${matchMode === "default" ? "is-default" : "is-advanced"}`}>
+                    {isRunningHubVideo && matchMode === "default" ? (
+                        <section className="admin-price-tier-panel admin-price-tier-conditions-panel">
+                            <div className="admin-price-tier-panel-heading">
+                                <div>
+                                    <h3>上游算力</h3>
+                                    <p>命中此价格档时使用的 RunningHub 执行档位。</p>
+                                </div>
+                            </div>
+                            <div className="admin-price-tier-match-grid">
+                                <RunningHubExecutionTierField index={index} />
+                            </div>
+                        </section>
+                    ) : null}
                     {matchMode !== "default" && (
                         <section className="admin-price-tier-panel admin-price-tier-conditions-panel">
                             <div className="admin-price-tier-panel-heading">
@@ -147,6 +160,7 @@ export function PriceTierFields({
                                         <Select options={[{ label: "任意分辨率", value: "*" }, ...resolutionOptions.map((value) => ({ label: value.toUpperCase(), value: normalizeTierResolution(value) }))]} />
                                     </Form.Item>
                                 ) : null}
+                                {isRunningHubVideo ? <RunningHubExecutionTierField index={index} /> : null}
                                 {isVideo && video?.processing && video.defaultOperation !== "depth" ? (
                                     <Form.Item className="mb-0" name={[index, "fpsBand"]} label="输出帧率档" tooltip="视频处理按输出帧率分档计价；保持原帧率时按 ≤30fps 档预扣">
                                         <Select options={fpsBandOptions} />
@@ -299,6 +313,21 @@ export function PriceTierFields({
                 ) : null}
             </div>
         </article>
+    );
+}
+
+function RunningHubExecutionTierField({ index }: { index: number }) {
+    return (
+        <Form.Item className="mb-0" name={[index, "executionTier"]} label="上游算力" tooltip="客户仍按分辨率匹配；命中此价格档后，使用这里指定的 RunningHub 执行档位。">
+            <Select
+                options={[
+                    { label: "跟随模型默认", value: "*" },
+                    { label: "Standard（24G）", value: "standard" },
+                    { label: "Plus（48G）", value: "plus" },
+                    { label: "Ultra（84G）", value: "ultra" },
+                ]}
+            />
+        </Form.Item>
     );
 }
 

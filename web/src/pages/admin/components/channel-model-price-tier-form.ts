@@ -110,6 +110,7 @@ export type PriceTierFormValues = {
     quality: string;
     size: string;
     resolution: string;
+    executionTier: "*" | "standard" | "plus" | "ultra";
     videoSeconds: number;
     videoGenerateAudio: string;
     /** 视频处理输出帧率档：le30 / le60 / le120，* 表示任意。 */
@@ -150,6 +151,7 @@ export function defaultPriceTier(matchMode: PriceTierMatchMode = "default"): Pri
         quality: "*",
         size: "*",
         resolution: "*",
+        executionTier: "*",
         videoSeconds: 0,
         videoGenerateAudio: "*",
         fpsBand: "*",
@@ -181,6 +183,8 @@ export function defaultPriceTier(matchMode: PriceTierMatchMode = "default"): Pri
 export function priceTierToForm(tier: ChannelModelPriceTier, image?: ImageCapabilityConfig, protocol?: string): PriceTierFormValues {
     const salePrice = (amount: number | undefined) => (tier.priceConfigured === false && tier.enabled === false && !amount ? null : (amount || 0) / 1_000_000);
     const selector = { ...(tier.selector || {}) };
+    const executionTier = selector.executionTier || "*";
+    delete selector.executionTier;
     // 旧定价把分辨率档位存在 quality / resolution 里；统一迁移到 imageResolution，
     // 1.5K 也走这条路径，避免重复档位。
     const legacyResolution = (selector.quality || selector.resolution || selector.imageResolution)?.toLowerCase();
@@ -205,6 +209,7 @@ export function priceTierToForm(tier: ChannelModelPriceTier, image?: ImageCapabi
         quality: selector.quality || "*",
         size: selector.size || "*",
         resolution: tierResolution,
+        executionTier: executionTier as PriceTierFormValues["executionTier"],
         videoSeconds: tier.videoSeconds || 0,
         videoGenerateAudio: selector.videoGenerateAudio || "*",
         fpsBand: selector.fpsBand || "*",
@@ -290,16 +295,20 @@ export function priceTierVideoSecondsFromForm(capability: ModelCapabilityChoice,
     return 0;
 }
 
-export function priceTierPayloadFromForm(capability: ModelCapabilityChoice, tier: PriceTierFormValues, upstreamModel: string, capabilityConfig?: ModelCapabilityConfig) {
+export function priceTierPayloadFromForm(capability: ModelCapabilityChoice, tier: PriceTierFormValues, upstreamModel: string, capabilityConfig?: ModelCapabilityConfig, protocol?: string) {
     if ((tier.priceConfigured !== false || tier.enabled !== false) && !priceTierAmountsComplete(capability, tier)) throw new Error("请填写价格后再启用价格档；空金额不等于免费");
     const videoTokens = capability === "video" && tier.billingMode === "token";
     // 规则只属于文本 Token 档；切换能力或计费方式后不提交残留规则，后端也会拒绝。
     const tokenRules = capability === "text" && tier.billingMode === "token" ? (tier.tokenRules || []).map(tokenPriceRulePayload) : [];
+    const selector = skuSelectorFromForm(capability, tier, capabilityConfig);
+    if (capability === "video" && protocol === "runninghub-workflow-video" && tier.executionTier && tier.executionTier !== "*") {
+        selector.executionTier = tier.executionTier;
+    }
     return {
         imagePricing: tier.billingMode === "image_usage" ? imagePricingPayload(tier.imagePricing) : undefined,
         tokenPriceRulesEnabled: tokenRules.length > 0 && tier.tokenRulesEnabled === true,
         tokenPriceRules: tokenRules,
-        selector: skuSelectorFromForm(capability, tier, capabilityConfig),
+        selector,
         resolution: priceTierResolutionFromForm(capability, tier),
         videoSeconds: priceTierVideoSecondsFromForm(capability, tier),
         providerModelKey: tier.providerModelKey?.trim() || upstreamModel,

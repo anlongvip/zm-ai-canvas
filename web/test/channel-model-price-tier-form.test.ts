@@ -100,6 +100,20 @@ describe("channel model price tier defaults", () => {
         expect(skuSelectorFromForm("video", defaultPriceTier("advanced"))).toEqual({});
     });
 
+    test("stores RunningHub compute tier with the price row without adding a customer match condition", () => {
+        const tier = { ...defaultPriceTier("advanced"), resolution: "1080p", executionTier: "plus" as const };
+        const payload = priceTierPayloadFromForm("video", tier, "runninghub-model", undefined, "runninghub-workflow-video");
+        expect(payload.selector).toEqual({ vquality: "1080p", executionTier: "plus" });
+        expect(skuSelectorFromForm("video", tier)).toEqual({ vquality: "1080p" });
+        expect(priceTierToForm(payload as ChannelModelPriceTier, undefined, "runninghub-workflow-video")).toMatchObject({ resolution: "1080p", executionTier: "plus" });
+        expect(priceTierPayloadFromForm("video", tier, "other-model", undefined, "minimax-video").selector).toEqual({ vquality: "1080p" });
+    });
+
+    test("stores a RunningHub default compute tier while leaving the customer selector empty", () => {
+        const tier = { ...defaultPriceTier(), executionTier: "standard" as const };
+        expect(priceTierPayloadFromForm("video", tier, "runninghub-model", undefined, "runninghub-workflow-video").selector).toEqual({ executionTier: "standard" });
+    });
+
     test("video Token writes discard hidden text prices without changing the configured video rate", () => {
         const tier = { ...defaultPriceTier("advanced"), billingMode: "token" as const, videoGenerateAudio: "false", inputTokenPrice: 10, outputTokenPrice: 0.25, cachedTokenPrice: 5 };
         expect(priceTierPayloadFromForm("video", tier, "seedance")).toMatchObject({ selector: {}, videoSeconds: 0, providerModelKey: "seedance", inputTokenPriceMicrocredits: 0, outputTokenPriceMicrocredits: 250_000, cachedTokenPriceMicrocredits: 0 });

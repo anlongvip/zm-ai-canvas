@@ -13,6 +13,8 @@ import (
 	protocolcontract "yingce/backend/internal/protocol"
 )
 
+const runningHubExecutionTierSelectorKey = "executionTier"
+
 func validateChannelModelTierCapabilities(tiers []model.ChannelModelPriceTier, rawCapabilityConfig string, capability string, protocol string) error {
 	if capability == "image" {
 		config, err := DecodeModelCapabilityConfig(rawCapabilityConfig)
@@ -125,6 +127,7 @@ func normalizeChannelModelPriceTiersWithIDs(req ChannelModelRequest, capability 
 	}
 	result := make([]model.ChannelModelPriceTier, 0, len(inputs))
 	seen := make(map[string]bool, len(inputs))
+	seenRunningHubMatch := make(map[string]bool, len(inputs))
 	for _, input := range inputs {
 		var parameters []protocolcontract.ImageParameter
 		if req.CapabilityConfig != nil && req.CapabilityConfig.Image != nil {
@@ -142,6 +145,17 @@ func normalizeChannelModelPriceTiersWithIDs(req ChannelModelRequest, capability 
 			return nil, BadAuthRequest("同一个操作和规格组合只能配置一个价格档")
 		}
 		seen[key] = true
+		if protocol == model.ChannelInterfaceRunningHubVideo {
+			matchSelector := runningHubPriceMatchSelector(selector)
+			_, matchKey, matchErr := model.CanonicalSKUSelector(matchSelector)
+			if matchErr != nil {
+				return nil, matchErr
+			}
+			if seenRunningHubMatch[matchKey] {
+				return nil, BadAuthRequest("同一个用户规格只能配置一个价格档；算力档位不能作为用户匹配条件")
+			}
+			seenRunningHubMatch[matchKey] = true
+		}
 		billingMode := strings.TrimSpace(input.BillingMode)
 		if billingMode == "" {
 			billingMode = "fixed_request"
@@ -258,6 +272,9 @@ func normalizeChannelModelTierSelector(capability string, input ChannelModelPric
 
 func normalizeChannelModelTierSelectorForProtocol(capability string, input ChannelModelPriceTierRequest, protocol string, parameters ...[]protocolcontract.ImageParameter) (map[string]string, string, int, error) {
 	if capability == "image" && len(parameters) > 0 && parameters[0] != nil {
+		if _, hasExecutionTier := input.Selector[runningHubExecutionTierSelectorKey]; hasExecutionTier {
+			return nil, "", 0, BadAuthRequest("算力档位仅适用于 RunningHub 视频价格档")
+		}
 		if input.VideoSeconds != 0 || input.Resolution != "" && input.Resolution != "*" {
 			return nil, "", 0, BadAuthRequest("图片价格不接受视频规格")
 		}
@@ -345,6 +362,20 @@ func normalizeChannelModelTierSelectorForProtocol(capability string, input Chann
 			if value != "le30" && value != "le60" && value != "le120" {
 				return nil, "", 0, BadAuthRequest("视频价格档帧率条件必须为 le30、le60、le120 或 *")
 			}
+		case runningHubExecutionTierSelectorKey:
+			if capability != "video" || protocol != string(model.ChannelInterfaceRunningHubVideo) {
+				return nil, "", 0, BadAuthRequest("算力档位仅适用于 RunningHub 视频价格档")
+			}
+			value = strings.ToLower(value)
+			if value == "*" {
+				continue
+			}
+			if value == "default" {
+				value = "standard"
+			}
+			if value != "standard" && value != "plus" && value != "ultra" {
+				return nil, "", 0, BadAuthRequest("RunningHub 算力档位必须是 standard、plus、ultra 或 *")
+			}
 		default:
 			if capability != "image" {
 				return nil, "", 0, BadAuthRequest("价格档不支持规格字段：" + key)
@@ -395,6 +426,30 @@ func normalizeChannelModelTierSelectorForProtocol(capability string, input Chann
 		videoSeconds, _ = strconv.Atoi(value)
 	}
 	return selector, resolution, videoSeconds, nil
+}
+
+func runningHubPriceMatchSelector(selector map[string]string) map[string]string {
+	result := make(map[string]string, len(selector))
+	for key, value := range selector {
+		if key != runningHubExecutionTierSelectorKey {
+			result[key] = value
+		}
+	}
+	return result
+}
+
+func runningHubExecutionTierFromSelector(selector map[string]string) (string, error) {
+	value := strings.ToLower(strings.TrimSpace(selector[runningHubExecutionTierSelectorKey]))
+	switch value {
+	case "", "*":
+		return "", nil
+	case "default", "standard":
+		return "standard", nil
+	case "plus", "ultra":
+		return value, nil
+	default:
+		return "", fmt.Errorf("RunningHub 算力档位无效：%s", value)
+	}
 }
 
 func validateChannelModelTierPricing(capability string, protocol model.ChannelInterfaceType, billingMode string, input ChannelModelPriceTierRequest) error {

@@ -178,6 +178,8 @@ func validateBatchFinalPrices(item model.ChannelModel, config *ModelCapabilityCo
 }
 
 func batchSelectorsOverlapAtSamePriority(left, right map[string]string) bool {
+	left = runningHubPriceMatchSelector(left)
+	right = runningHubPriceMatchSelector(right)
 	requested := make(map[string]string, len(left)+len(right))
 	for _, selector := range []map[string]string{left, right} {
 		for key, value := range selector {

@@ -71,15 +71,59 @@ func (s *Service) captureTaskProtocolBinding(input map[string]any, selected *mod
 	if err != nil {
 		return "", err
 	}
+	capabilityConfig := selected.CapabilityConfigJSON
+	if priceTierID := strings.TrimSpace(stringValue(config["priceTierId"])); priceTierID != "" {
+		capabilityConfig, err = channelModelCapabilitySnapshotForPriceTier(selected, priceTierID)
+		if err != nil {
+			return "", err
+		}
+	}
 	binding := taskProtocolBinding{
 		PluginID: release.PluginID, Version: release.Version, Digest: release.SHA256, ProviderID: id,
 		ChannelID: channelID, ChannelModelID: selected.ID, ConnectionRef: connection,
 		UpstreamModel: stringValue(config["providerModelKey"]), ProfileModel: firstNonEmpty(selected.ProviderModelKey, selected.ModelKey),
-		Capability: selected.Capability, CapabilityConfig: selected.CapabilityConfigJSON,
+		Capability: selected.Capability, CapabilityConfig: capabilityConfig,
 		CapabilityVersion: selected.CapabilityVersion, PriceVersion: selected.PriceVersion,
 	}
 	raw, err := json.Marshal(binding)
 	return string(raw), err
+}
+
+func channelModelCapabilitySnapshotForPriceTier(channelModel *model.ChannelModel, priceTierID string) (string, error) {
+	if channelModel == nil || channelModel.Protocol != model.ChannelInterfaceRunningHubVideo || normalizeCapability(channelModel.Capability) != "video" {
+		if channelModel == nil {
+			return "", InvalidModelSelection("指定的模型不存在")
+		}
+		return channelModel.CapabilityConfigJSON, nil
+	}
+	var selected *model.ChannelModelPriceTier
+	for index := range channelModel.PriceTiers {
+		tier := &channelModel.PriceTiers[index]
+		if tier.ID == priceTierID && tier.Enabled && tier.PriceConfigured {
+			selected = tier
+			break
+		}
+	}
+	if selected == nil {
+		return "", InvalidModelSelection("当前模型规格价格档已更新，请重新创建任务")
+	}
+	executionTier, err := runningHubExecutionTierFromSelector(model.DecodeSKUSelector(selected.SelectorJSON))
+	if err != nil {
+		return "", InvalidModelSelection("指定的模型规格算力档位无效")
+	}
+	if executionTier == "" {
+		return channelModel.CapabilityConfigJSON, nil
+	}
+	profile, err := DecodeModelCapabilityConfig(channelModel.CapabilityConfigJSON)
+	if err != nil || profile == nil || profile.Video == nil {
+		return "", InvalidModelSelection("指定的模型能力配置无效，请联系管理员")
+	}
+	profile.Video.ExecutionTier = executionTier
+	encoded, err := json.Marshal(profile)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
 }
 
 func decodeTaskProtocolBinding(raw string) (taskProtocolBinding, error) {

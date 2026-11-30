@@ -135,6 +135,21 @@ test("限制组合数量，重复选择器和同优先级冲突在保存前报�
     expect(() => validateChannelModelPrices({ ...values, priceTiers: [tiers[0], tiers[0]] })).toThrow("重复");
 });
 
+test("RunningHub 同一公开规格不能因算力档不同而重复配置", () => {
+    const values = {
+        ...draft(),
+        capability: "video" as const,
+        protocol: "runninghub-workflow-video",
+        capabilityConfig: defaultModelCapabilityConfig("runninghub-workflow-video"),
+    };
+    const tiers = [
+        { ...defaultPriceTier("advanced"), resolution: "1080p", executionTier: "plus" as const },
+        { ...defaultPriceTier("advanced"), resolution: "1080p", executionTier: "ultra" as const },
+    ];
+    expect(priceSelectorIssues({ ...values, priceTiers: tiers }).join()).toContain("条件重复");
+    expect(priceSelectorIssues({ ...values, priceTiers: [tiers[0], { ...tiers[1], resolution: "720p" }] })).toEqual([]);
+});
+
 test("视频处理计价帧率档遵循固定合同，keep_source 无 fpsOptions 仍可生成和保存三档", () => {
     const values = { ...draft(), capability: "video" as const, protocol: "volcengine-mediakit-enhance-video", capabilityConfig: defaultModelCapabilityConfig("volcengine-mediakit-enhance-video") };
     expect(values.capabilityConfig.video?.processing).toMatchObject({ fpsPolicy: "keep_source" });
