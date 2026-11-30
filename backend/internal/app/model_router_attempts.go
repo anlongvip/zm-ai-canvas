@@ -321,7 +321,7 @@ func (s *Service) switchTaskToNextRoute(task *model.Task, attempts []model.Route
 				return nil, err
 			}
 		}
-		snapshotChannelCreditCost(&costOrder, selected.ChannelModel.Protocol, channelModelPriceTierForIntent(selected.ChannelModel, intent, selected.CapabilitySpec), requestedBillingQuantity(capability, config), estimateTaskBillingTokens(nextInput, capability))
+		snapshotChannelCreditCost(&costOrder, channelModelPriceTierForIntent(selected.ChannelModel, intent, selected.CapabilitySpec), requestedBillingQuantity(capability, config), estimateTaskBillingTokens(nextInput, capability))
 	}
 	if err := s.repo.SwitchTaskLogicalRoute(task.ID, previousRouteID, selected.Route.ID, string(encoded), task.BillingOrderID, selected.ChannelModel.ChannelID, selected.ChannelModel.ID, replacement, costOrder.BillingCostSnapshot, binding); err != nil {
 		if errors.Is(err, repository.ErrInsufficientCredits) {

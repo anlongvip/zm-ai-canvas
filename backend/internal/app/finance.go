@@ -665,7 +665,7 @@ func (s *Service) newLogicalModelBillingOrder(userID string, task *model.Task, i
 	if err := validateRunningHubSale(channelModel.Protocol, order.BillingMode, order.AmountMicrocredits); err != nil {
 		return nil, err
 	}
-	snapshotChannelCreditCost(order, channelModel.Protocol, costTier, requestedBillingQuantity(capability, config), tokenEstimate)
+	snapshotChannelCreditCost(order, costTier, requestedBillingQuantity(capability, config), tokenEstimate)
 	if order.CostBillingMode == imagebilling.Mode && order.BillingMode != imagebilling.Mode {
 		order.ImageInputImages, order.ImageMaxOutputImages, err = imageBillingReservation(intent)
 		if err != nil {
@@ -878,7 +878,7 @@ func (s *Service) newBillingOrderWithPriceTierAt(pricedAt time.Time, userID stri
 	if err := validateRunningHubSale(item.Protocol, order.BillingMode, order.AmountMicrocredits); err != nil {
 		return nil, err
 	}
-	snapshotChannelCreditCost(order, item.Protocol, tier, requestedQuantity, costEstimate)
+	snapshotChannelCreditCost(order, tier, requestedQuantity, costEstimate)
 	if order.CostBillingMode == imagebilling.Mode && order.BillingMode != imagebilling.Mode {
 		if len(intents) == 0 {
 			return nil, BadAuthRequest("图片用量成本缺少实际请求规格")

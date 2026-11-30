@@ -33,7 +33,7 @@
 
 客户按次计费：管理员在后台选择「按次」，按规格填写每次售价。发给上游前冻结完整售价，余额不足不提交；成功后只收该次售价，不按运行时间向客户补扣。不要直接把原来的每秒售价沿用为每次售价。
 
-平台成本仍按秒配置。成功任务使用上游 `usage.taskCostTime` 的实际运行秒数核算成本；成片时长和分辨率不代替上游运行时长。失败或确认取消按退款流程处理，状态不明时保留冻结并待核对。
+当前内测阶段不计算 RunningHub 平台成本。成功任务只按订单快照收取固定售价，成片时长、分辨率和上游 `usage.taskCostTime` 都不改变用户扣费；上游 `usage` 中的运行时间和钱包字段仅保留作审计。失败或确认取消按退款流程处理，状态不明时保留冻结并待核对。
 
 下方已完成验收记录中的三档、按秒实收及对应价格均为旧版本历史数据，不代表新任务的售价。
 
@@ -49,7 +49,7 @@ RunningHub Provider 与具体工作流定义分离。后续通过新增或替换
 - 当前工作流能接收提示词、时长、比例、分辨率及参考素材；
 - RunningHub 任务成功后视频被保存为影策资源；
 - 失败、取消、超时不会继续显示生成中；
-- 按次订单提交前足额冻结、成功后收取固定售价；成本按实际运行时间核算，并正确记录退款和利润；
+- 按次订单提交前足额冻结、成功后收取固定售价；不读取或计算 RunningHub 上游成本，并正确记录退款；
 - API Key、数据库、OSS 和线上账号数据不进入代码仓库。
 
 ## 当前实现状态
@@ -57,14 +57,14 @@ RunningHub Provider 与具体工作流定义分离。后续通过新增或替换
 - RunningHub v2 Provider 已接入系统渠道视频路径；
 - 画布旧工作流路径保持不变；
 - `runninghub-workflow-video` 官方协议包已通过插件目录合同校验；
-- 系统渠道任务的成功、人工恢复及取消对账已接入 `usage.taskCostTime` 结算，专项测试通过；
+- 系统渠道任务的成功、人工恢复及取消对账已接入固定价结算，`usage.taskCostTime` 仅作审计字段，专项测试通过；
 - RunningHub 视频能力默认值已覆盖当前工作流的时长、画幅、分辨率和参考素材上限；
 - 系统渠道上传和任务提交使用同一把服务端企业 Key，无需另配积分 Key 或素材上传 Key；旧的用户自定义工作流路径不在本轮迁移范围；
 - 已补齐真实生成入口的管理员能力解析和素材水合后校验，避免工作流分支绕过算力档位；
 - 前端新建/切换 RunningHub 协议的默认能力已与后端同步，开放参考视频/音频、1–20 秒及 megapixels 枚举，避免沿用通用模型的限制；前端能力与渠道编辑专项 33 项通过；
 - 自动做剧的作业花费与预算汇总改读已结算实际金额，避免仍按提交时的预扣金额统计；`^TestDrama` 回归通过；
-- 工作台、画布、自动做剧入口到模拟上游、资源存储、分镜写回及实际运行时间结算的集成测试通过；81.1 秒运行时间按 82 秒结算，同时验证管理员 Plus/Ultra 档位不被客户端覆盖；该测试使用模拟视频字节，不代表视频解码或浏览器播放验收；
-- 已退款任务补扣余额不足时保留可审计待核对记录，不产生负余额、不使用其他任务冻结积分。管理员可在余额补足后按原实际运行时间结算，或保留退款并关闭核对；重复操作和写入失败回滚专项通过；
+- 工作台、画布、自动做剧入口到模拟上游、资源存储、分镜写回及固定价结算的集成测试通过；上游返回的运行时间不会改变按次售价，同时验证管理员 Plus/Ultra 档位不被客户端覆盖；该测试使用模拟视频字节，不代表视频解码或浏览器播放验收；
+- 已退款任务恢复按原固定售价补扣，重复操作保持幂等；失败、取消和状态不明仍保留资金保护与人工核对路径；
 - 本地 Go 专项测试与前端生产构建通过，Windows 本地配置密钥发布保留文件同步，跳过不支持的目录同步；
 - 生产 `3ddbf517` 已验收后台拉取/测试、创作首页文生视频、OSS 保存、刷新保留和播放；`810dd846` 已更新 backend/web，保留原 PostgreSQL、Redis、Agent、渠道 Key 与用户配置，五服务 healthy，更新前已有可读数据库备份及旧镜像回滚标签。
 
@@ -252,11 +252,11 @@ PR #6 质量检查 run `41357467480`、主线镜像发布 run `41358058777`、�
 
 1. 复用已配置的系统渠道，协议选择 `runninghub-workflow-video`，Base URL 为 `https://www.runninghub.ai`，API Key 使用已验证可提交和上传的企业 Key；不更换现有有效 Key。
 2. 在渠道中配置视频模型条目，上游模型 ID 填写 `2112923637551575042`；分别配置 Standard、Plus、Ultra 算力档位与对应价格，保留既有模型及用户配置。
-3. 将计费模式设置为 `per_second`，配置销售价和成本价：Standard 为 9/6、Plus 为 12/8、Ultra 为 24/16 积分/小时。后台价格单位按影策的 microcredits 价格合同换算。
+3. 将计费模式设置为 `fixed_request`，按 Standard、Plus、Ultra 分别配置每次销售价。当前内测不配置或不使用 RunningHub 上游成本价。
 4. 保存并启用模型，确认模型目录显示“智墨 AI 视频”。
 5. 在视频工作台先用纯提示词提交 5 秒、16:9、0.9 megapixels 的任务；成功后再测试参考图、参考视频和参考音频。
 6. 在自动做剧中选择该视频模型，生成一个短镜头，确认结果能写回分镜。
-7. 检查任务详情中的 RunningHub taskId、`usage.taskCostTime`、实际扣费、退款差额和成本记录。
+7. 检查任务详情中的 RunningHub taskId、上游 `usage` 审计字段、实际固定扣费和退款状态。
 
 ## 本地优先验证
 
@@ -265,7 +265,7 @@ PR #6 质量检查 run `41357467480`、主线镜像发布 run `41358058777`、�
 后端专项命令（在 `backend/`，需要 Go 1.25 与 CGO 编译器）：
 
 ```sh
-go test ./internal/app ./internal/provider/runninghub ./internal/repository -run 'SettingsEncryptionKey|RunningHub|BuildVideoInputs|RuntimeSeconds|ResponseRejects|ResultURL|RestoreRefunded.*Duration|RestoreRefundedVideoRuntime|RuntimeBilling|RuntimeSettlement' -count=1
+go test ./internal/app ./internal/provider/runninghub ./internal/repository -run 'SettingsEncryptionKey|RunningHub|BuildVideoInputs|RuntimeSeconds|ResponseRejects|ResultURL' -count=1
 ```
 
 最终该范围三包通过：app 129.443 秒、provider 0.106 秒、repository 1.845 秒；前端 33 项专项及生产构建通过，后端本地二进制编译通过。新增取消丢失任务的错误分类与资金保护专项也已通过（app 3.597 秒、provider 0.252 秒）。生产价格已调整并完成 Ultra/Plus 实际结算。新增隔离 schema 的 PostgreSQL 八并发恢复结算测试，CI 必须实际运行通过，不能静默跳过；本地未配置 PostgreSQL 时跳过，不能视为验证通过。取消确认后的自动退款仍未验收。

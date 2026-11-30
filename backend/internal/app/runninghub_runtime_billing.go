@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -15,8 +14,8 @@ import (
 var _ runningHubRuntimeTaskSettlement = (*Service)(nil)
 var _ runningHubTaskFailureReview = (*Service)(nil)
 
-// Runtime and upstream spend are retained in the result or the original poll
-// log. Runtime measures supplier cost; new orders sell one fixed-price job.
+// RunningHub orders are fixed-price jobs. The upstream runtime and spend
+// fields remain provider audit data and never participate in settlement.
 func (s *Service) settleRunningHubRuntimeBilling(task model.Task, providerRequestID string) (bool, error) {
 	return s.settleRunningHubRuntimeBillingWithReview(task, providerRequestID, false)
 }
@@ -43,11 +42,8 @@ func (s *Service) settleRunningHubRuntimeBillingWithReview(task model.Task, prov
 	if order.UserID != task.UserID || order.TaskID != task.ID {
 		return true, errors.New("任务与计费订单归属不一致")
 	}
-	if order.BillingMode != "per_second" && order.BillingMode != "fixed_request" {
-		return true, errors.New("RunningHub 视频计费模式无效")
-	}
-	if order.CostPricing.Configured && order.CostBillingMode != "per_second" {
-		return true, errors.New("RunningHub 成本必须按实际运行时间核算，请核对订单成本模式")
+	if order.BillingMode != "fixed_request" || order.Quantity != 1 || order.AmountMicrocredits <= 0 {
+		return true, errors.New("RunningHub 仅支持有效的按次订单")
 	}
 	if order.Status == model.BillingStatusSettled {
 		return true, nil
@@ -62,24 +58,10 @@ func (s *Service) settleRunningHubRuntimeBillingWithReview(task model.Task, prov
 	if task.ProviderRequestID != "" && providerRequestID != task.ProviderRequestID {
 		return true, errors.New("RunningHub 结算的上游任务 ID 不一致")
 	}
-	task.ProviderRequestID = providerRequestID
-	durationMs, err := runningHubRuntimeDurationMs(task.ResultJSON)
-	if err != nil {
-		// A recovered media result can lose usage while the authenticated poll
-		// still holds the original evidence. Never substitute output duration.
-		observation, observationErr := s.runningHubBillingObservation(task)
-		if observationErr != nil || runninghub.NormalizeStatus(observation.Status) != "succeeded" {
-			return true, errors.Join(err, observationErr)
-		}
-		durationMs, err = runningHubRuntimeDurationMs(observation.Body)
-		if err != nil {
-			return true, err
-		}
-	}
 	if order.Status == model.BillingStatusRefunded || releasedReview {
-		return true, billing.RestoreRefundedBillingWithRuntime(task.BillingOrderID, providerRequestID, durationMs)
+		return true, billing.RestoreRefundedBilling(task.BillingOrderID, providerRequestID)
 	}
-	return true, billing.SettleBillingWithRunningHubRuntime(task.BillingOrderID, providerRequestID, durationMs)
+	return true, billing.SettleBilling(task.BillingOrderID, providerRequestID)
 }
 
 func (s *Service) isRunningHubBillingTask(task model.Task) (bool, error) {
@@ -124,22 +106,6 @@ func (s *Service) isRunningHubBillingTask(task model.Task) (bool, error) {
 		return false, errors.New("计费模型与渠道归属不一致")
 	}
 	return item.Protocol == model.ChannelInterfaceRunningHubVideo, nil
-}
-
-func runningHubRuntimeDurationMs(raw string) (int64, error) {
-	var result struct {
-		Usage map[string]any `json:"usage"`
-	}
-	if err := json.Unmarshal([]byte(raw), &result); err != nil {
-		return 0, errors.New("RunningHub 结果缺少有效运行时间数据")
-	}
-	seconds, ok := numericScalar(result.Usage["taskCostTime"])
-	// Leave room for the repository's millisecond -> second ceiling. Check
-	// before converting float64 to int64, including string NaN/Inf values.
-	if !ok || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds <= 0 || seconds >= float64(math.MaxInt64-999)/1000 {
-		return 0, errors.New("RunningHub 结果缺少有效 taskCostTime")
-	}
-	return int64(math.Ceil(seconds * 1000)), nil
 }
 
 type runningHubBillingObservation struct {

@@ -20,7 +20,7 @@ git switch -c codex/sync-upstream origin/main
 git merge --no-edit upstream/main
 ```
 
-分支名每次使用新的名称。如果合并冲突，逐处核对双方业务语义；没有 Git 冲突也不代表功能兼容。RunningHub Provider、档位配置、实际运行时间结算、取消退款、任务恢复、余额刷新及插件包属于二开范围，必须核对入口、调用方、接口字段和测试。实现范围及真实验收限制见 [RunningHub 第一阶段](plans/runninghub-video-phase1.md)。
+分支名每次使用新的名称。如果合并冲突，逐处核对双方业务语义；没有 Git 冲突也不代表功能兼容。RunningHub Provider、档位配置、固定价结算、取消退款、任务恢复、余额刷新及插件包属于二开范围，必须核对入口、调用方、接口字段和测试。实现范围及真实验收限制见 [RunningHub 第一阶段](plans/runninghub-video-phase1.md)。
 
 每次代码、配置、插件包、测试、上游同步、版本、Release、生产升级、回滚或用户决策发生变化，都要在 [RunningHub 发版交接](plans/runninghub-release-handoff.md) 的「变更日志」追加记录，并同步更新本文的上游 SHA / 版本记录和 `docs/plans/ops-log.md` 的发布证据。交接记录不能写入 API Key、Cookie、密码、数据库内容或签名地址。新对话先读交接文档，再执行 Git 状态核对；不能把旧记录或旧测试结果当作当前版本已验证。
 
@@ -48,9 +48,9 @@ PR 通过和合入不等于生产已更新。发布使用自己仓库构建的�
 
 本轮从二开 `origin/main=595f525b190ab2fef873042415411d6bc2046f8a` 创建发布工作树，合并作者主线 `7da665512f30efeb46fa6f9703aa6472dedadcf1..a2ecc6a083431886a9b78b5d78dce047fd7c6cc2`。上游范围为 87 个提交，正式标签为 `upstream/v1.9.0`；合并提交为 `088c03c318f9fe35ccfb09577bd6c8fa8de58abf`。RunningHub 算力档位保留在发布分支提交 `1b98a6e72bb1f358695bcd75625aaa3765baa6f1`，源提交为 `1c378175b99404625ad40521b5b1fd241e9544fa`。
 
-逐项核对并处理了 `finance.go`、Host Updater、计费仓储、模型能力、短剧协议和任务恢复相关共同修改。上游将参考媒体限制字段统一为总时长字段，二开默认配置、前端配置和短剧测试替身已同步；Host Updater 继续只选择正式版本并跳过 prerelease。Schema 从 110 升至 119，生产迁移尚未执行。
+逐项核对并处理了 `finance.go`、Host Updater、计费仓储、模型能力、短剧协议和任务恢复相关共同修改。上游将参考媒体限制字段统一为总时长字段，二开默认配置、前端配置和短剧测试替身已同步；Host Updater 继续只选择正式版本并跳过 prerelease。当前内测数据均为测试数据，RunningHub 新订单只按 `fixed_request` 结算，不读取或计算 `taskCostTime` 成本；上游 `usage` 仅保留作审计。Schema 从 110 升至 119，生产迁移尚未执行。
 
-验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过。Windows 本机的 SQLite 集成测试因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 而无法运行，开启 CGO 时缺少 C 编译器；RunningHub 工作台、画布、短剧完整 SQLite 集成、账单恢复并发和 Repository SQLite 恢复仍待 Linux 验证环境覆盖。当前尚未推送、打影策标签、创建 Release 或部署生产。
+验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过；本次固定价改动的 provider 专项、RunningHub 系统专项和后端空跑编译通过。Windows 本机的完整 SQLite 集成测试因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 而无法运行，开启 CGO 时缺少 C 编译器；RunningHub 工作台、画布、短剧完整 SQLite 集成、账单恢复并发和 Repository SQLite 恢复仍待 Linux 验证环境覆盖。当前尚未推送、打影策标签、创建 Release 或部署生产。
 
 上一轮：以 `origin/main` 的 `v1.8.3`（`94023796`）为基线，合并作者 `ee6c0ee2..c8d274f4`（作者 v1.8.4 与 v1.8.4.1）共 65 个提交、923 个文件，Schema 由 92 升至 98；合并冲突 2 处（Agent 画布事件测试的注释、模型能力保存路径），`model_capability.go` 按上游「已保存能力由管理员决定、型号建议只构造默认配置」处理并保留 RunningHub 档位校验。
 

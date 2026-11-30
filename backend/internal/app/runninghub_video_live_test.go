@@ -96,15 +96,7 @@ func TestRunningHubLiveVideo(t *testing.T) {
 	if err != nil || len(raw) < 1024 {
 		t.Fatalf("invalid downloaded video: bytes=%d err=%v", len(raw), err)
 	}
-	usage, err := json.Marshal(map[string]any{"usage": result["usage"]})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ms, err := runningHubRuntimeDurationMs(string(usage))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("succeeded taskId=%s downloadedBytes=%d runtimeMs=%d", taskID, len(raw), ms)
+	t.Logf("succeeded taskId=%s downloadedBytes=%d providerUsageRecorded=%t", taskID, len(raw), result["usage"] != nil)
 	if directory := os.Getenv("RUNNINGHUB_LIVE_OUTPUT_DIR"); directory != "" {
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			t.Fatal(err)

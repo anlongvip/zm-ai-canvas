@@ -24,9 +24,8 @@ type taskAdmission struct {
 	NonBillable  bool
 }
 
-// Agent 的 RunningHub 视频报价按请求时长预授权，但最终用户费用按上游
-// taskCostTime 结算。两者可能相差很大，因此不能把报价本身当成结算硬上限；
-// 本轮剩余预算才是这类任务允许使用的最高金额。
+// Agent 的 RunningHub 视频订单按请求固定价预授权和结算，本轮剩余预算
+// 仍是这类任务允许使用的最高金额。
 func agentChargeLimitMicrocredits(order *model.BillingOrder, admission *taskAdmission, input map[string]any) int64 {
 	if order == nil {
 		return 0

@@ -138,7 +138,7 @@ if (wantBackend) {
     // Windows Git core.autocrlf may convert Go files to CRLF, which gofmt
     // reports as formatting changes even when the committed LF blob is clean.
     // Check only Go files changed from the base; CI remains the full-tree gate.
-    const changedGoFiles = changed.filter((file) => file.startsWith("backend/") && file.endsWith(".go"));
+    const changedGoFiles = changed.filter((file) => file.startsWith("backend/") && file.endsWith(".go") && existsSync(path.resolve(ROOT, file)));
     if (changedGoFiles.length) {
         const gofmtArgs = process.platform === "win32"
             ? ["-l", ...changedGoFiles.map((file) => path.resolve(ROOT, file))]

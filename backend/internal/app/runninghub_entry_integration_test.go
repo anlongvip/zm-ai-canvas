@@ -176,12 +176,12 @@ func (f *runningHubEntryFixture) assertCompleted(t *testing.T, id, tier string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.Status != model.BillingStatusSettled || order.BillingMode != "fixed_request" || order.PriceTierID != "rh-entry-price" || order.Quantity != 1 || order.CostQuantity != 82 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
+	if order.Status != model.BillingStatusSettled || order.BillingMode != "fixed_request" || order.PriceTierID != "rh-entry-price" || order.Quantity != 1 || order.CostQuantity != 1 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
 		t.Fatalf("entry bypassed runtime settlement: %#v %#v", order, account)
 	}
 	cost, err := billingCreditCost(*order)
-	if err != nil || cost == nil || *cost != f.cost*82 {
-		t.Fatalf("wrong runtime cost: %v %v", cost, err)
+	if err != nil || cost == nil || *cost != f.cost {
+		t.Fatalf("wrong fixed-request cost: %v %v", cost, err)
 	}
 	var consumes int64
 	if err := f.db.Model(&model.CreditLedgerEntry{}).Where("billing_order_id = ? AND type = ?", order.ID, model.CreditLedgerConsume).Count(&consumes).Error; err != nil || consumes != 1 {
@@ -271,7 +271,7 @@ func TestRunningHubRefundedFixedRequestRecoveryChargesOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.Status != model.BillingStatusSettled || order.Quantity != 1 || order.CostQuantity != 82 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
+	if order.Status != model.BillingStatusSettled || order.Quantity != 1 || order.CostQuantity != 1 || order.ActualAmountMicrocredits != f.sale || account.AvailableMicrocredits != 10_000_000-f.sale || account.ReservedMicrocredits != 0 {
 		t.Fatalf("refunded fixed price order did not settle once: %#v %#v", order, account)
 	}
 }
@@ -396,7 +396,11 @@ func TestRunningHubEntryIntegrationDrama(t *testing.T) {
 	}
 	jobs, err := f.s.repo.DramaJobsByStatus(project.ID, model.DramaJobRunning)
 	if err != nil || len(jobs) != 1 {
-		t.Fatalf("drama did not dispatch real generation task: %#v %v", jobs, err)
+		var allJobs []model.DramaJob
+		if queryErr := f.db.Where("project_id = ?", project.ID).Find(&allJobs).Error; queryErr != nil {
+			t.Fatalf("drama did not dispatch real generation task: running=%#v query=%v original=%v", jobs, queryErr, err)
+		}
+		t.Fatalf("drama did not dispatch real generation task: running=%#v all=%#v original=%v", jobs, allJobs, err)
 	}
 	task := f.assertCompleted(t, jobs[0].TaskID, "plus")
 	var upstreamPrompt string

@@ -23,6 +23,13 @@
 - 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 无法运行，开启 CGO 时缺少 `gcc`。RunningHub 工作台/画布/短剧完整入口、账单恢复并发和 Repository SQLite 恢复待 Linux 验证环境覆盖。`scripts/verify-linux.ps1` 尚未对最终提交运行。
 - 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。待 Linux 验证和 `cut-release --dry-run` 完成后，再按用户确认推送与打影策标签。
 
+### RunningHub 纯按次结算决定（2026-11-30）
+
+- 用户确认当前数据均为测试数据，不保留历史 RunningHub 运行时计费兼容逻辑。
+- 发布工作树中的新订单只接受正数 `fixed_request`。成功、已退款恢复和取消后确认上游成功均按订单快照调用通用固定价结算。`usage.taskCostTime`、`consumeCoins` 和 `consumeMoney` 不参与用户扣费、平台成本或利润计算，只保留上游审计信息。
+- 已改动 RunningHub 结算入口、工作台/画布/短剧集成断言、专项测试和计费文档。根工作树用户修改保持原样。
+- 已验证：删除旧运行时补扣人工核对测试，补齐固定价成功、退款恢复、取消对账和 usage 审计断言；`go test ./internal/provider/runninghub -count=1`、`go test ./internal/app -run '^TestRunningHubSystem' -count=1`、空跑编译、`gofmt` 和 `git diff --check` 通过。完整 RunningHub SQLite 集成测试在 Windows 因 `CGO_ENABLED=0` 的 `go-sqlite3` stub 阻断，需 Linux 验证环境复核。未验证：最终 Linux 全量验证、发布 dry-run、推送、标签、Release 和生产更新。
+
 ## v1.8.7.5 发版记录（2026-11-30）
 
 - 基线与提交：从 `v1.8.7.4`（`d09c2f21`）继续；RunningHub 规格提交 `e944a2b4`，发版提交 `f2ac8bd5da7c0701f9af5fb6f21bd8b78f4068ea`。

@@ -200,10 +200,9 @@ func TestRunningHubSystemManualQueryPreservesUsageAndSelectsVideo(t *testing.T) 
 	if err != nil || status != "succeeded" || result["mode"] != "video" || requests != 1 {
 		t.Fatalf("result=%v status=%s err=%v requests=%d", result, status, err, requests)
 	}
-	encoded, _ := json.Marshal(result)
-	ms, err := runningHubRuntimeDurationMs(string(encoded))
-	if err != nil || ms != 81000 {
-		t.Fatalf("runtime=%d err=%v", ms, err)
+	usage, ok := result["usage"].(runninghub.Usage)
+	if !ok || usage.TaskCostTime != "81" {
+		t.Fatalf("provider usage audit was not preserved: %#v", result["usage"])
 	}
 }
 

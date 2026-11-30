@@ -36,12 +36,8 @@ func validateRunningHubSale(protocol model.ChannelInterfaceType, mode string, am
 	return nil
 }
 
-func snapshotChannelCreditCost(order *model.BillingOrder, protocol model.ChannelInterfaceType, tier *model.ChannelModelPriceTier, quantity int64, estimate tokenBillingEstimate) {
+func snapshotChannelCreditCost(order *model.BillingOrder, tier *model.ChannelModelPriceTier, quantity int64, estimate tokenBillingEstimate) {
 	snapshotCreditCost(order, tier, quantity, estimate)
-	if protocol == model.ChannelInterfaceRunningHubVideo {
-		order.CostBillingMode = "per_second"
-		order.CostQuantity = quantity
-	}
 }
 
 func snapshotCreditCost(order *model.BillingOrder, tier *model.ChannelModelPriceTier, quantity int64, estimate tokenBillingEstimate) {

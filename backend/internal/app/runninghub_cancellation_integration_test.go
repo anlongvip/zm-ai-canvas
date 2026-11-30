@@ -132,8 +132,8 @@ func TestRunningHubInternalCancellationReconcilesBilling(t *testing.T) {
 			case "SUCCESS":
 				wantStatus, wantAvailable = model.BillingStatusSettled, 10_000_000-f.sale
 				cost, err := billingCreditCost(*order)
-				if err != nil || cost == nil || *cost != f.cost*82 || order.Quantity != 1 || order.CostQuantity != 82 || order.ActualAmountMicrocredits != f.sale {
-					t.Fatalf("completed task must settle actual runtime and cost: order=%#v cost=%v err=%v", order, cost, err)
+				if err != nil || cost == nil || *cost != f.cost || order.Quantity != 1 || order.CostQuantity != 1 || order.ActualAmountMicrocredits != f.sale {
+					t.Fatalf("completed task must settle the fixed price and configured cost: order=%#v cost=%v err=%v", order, cost, err)
 				}
 			case "RUNNING":
 				wantCancelStatus = model.ProviderCancelStatusRequested
