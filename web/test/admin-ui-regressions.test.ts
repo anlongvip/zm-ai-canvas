@@ -229,6 +229,10 @@ test("task-first settings reveal dependent configuration only after the primary 
     // 功能开放按前台位置分组；子开关在上级关闭时不可切换，跨组依赖在行内提示。
     expect(featureSource).toContain('title: "创作功能"');
     expect(featureSource).toContain('title: "插件与记录"');
+    expect(featureSource).toContain('key: "writingPlatformEnabled"');
+    expect(featureSource).toContain('location: "侧栏 · 资源与工具"');
+    expect(featureSource).toContain("writingPlatformEnabled: features.writingPlatformEnabled");
+    expect(featureSource).toContain("writingPlatformEnabled: record.writingPlatformEnabled as boolean");
     expect(featureSource).toContain('title: "模型与计费"');
     expect(featureSource).toContain('disabled={savingKey !== null || state === "blocked"}');
     expect(featureSource).toContain('requires: [{ key: "imageWorkbenchEnabled"');

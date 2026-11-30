@@ -54,6 +54,7 @@ export const zhCN = {
             canvas: "自由画布",
             toolboxImage: "图片生成",
             toolboxVideo: "视频生成",
+            writingPlatform: "智墨写作",
             skills: "技能",
             plugins: "插件",
             assets: "资产",
@@ -69,6 +70,7 @@ export const zhCN = {
             skills: "技能",
             plugins: "插件",
             tasks: "历史",
+            writingPlatform: "写作",
         },
         pageTitles: {
             home: "创作",

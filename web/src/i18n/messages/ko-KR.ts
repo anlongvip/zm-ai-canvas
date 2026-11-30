@@ -53,6 +53,7 @@ export const koKR: Messages = {
             canvas: "자유 캔버스",
             toolboxImage: "이미지 생성",
             toolboxVideo: "동영상 생성",
+            writingPlatform: "Zhimo 글쓰기",
             skills: "스킬",
             plugins: "플러그인",
             assets: "에셋",
@@ -68,6 +69,7 @@ export const koKR: Messages = {
             skills: "스킬",
             plugins: "플러그인",
             tasks: "기록",
+            writingPlatform: "글쓰기",
         },
         pageTitles: {
             home: "창작",

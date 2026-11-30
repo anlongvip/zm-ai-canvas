@@ -52,6 +52,7 @@ export const enUS: Messages = {
             canvas: "Canvas",
             toolboxImage: "Image generation",
             toolboxVideo: "Video generation",
+            writingPlatform: "Zhimo Writing",
             skills: "Skills",
             plugins: "Plugins",
             assets: "Assets",
@@ -67,6 +68,7 @@ export const enUS: Messages = {
             skills: "Skills",
             plugins: "Plugins",
             tasks: "History",
+            writingPlatform: "Write",
         },
         pageTitles: {
             home: "Create",

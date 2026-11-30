@@ -9,6 +9,16 @@ import (
 )
 
 func RegisterFeatureAvailabilityRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/public/features", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		setting, err := svc.FeatureAvailability()
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, gin.H{"features": setting.FeatureAvailability})
+	})
+
 	r.GET("/public/welcome", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		setting, err := svc.FeatureAvailability()

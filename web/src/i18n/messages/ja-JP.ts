@@ -53,6 +53,7 @@ export const jaJP: Messages = {
             canvas: "フリーキャンバス",
             toolboxImage: "画像生成",
             toolboxVideo: "動画生成",
+            writingPlatform: "智墨ライティング",
             skills: "スキル",
             plugins: "プラグイン",
             assets: "アセット",
@@ -68,6 +69,7 @@ export const jaJP: Messages = {
             skills: "スキル",
             plugins: "拡張",
             tasks: "履歴",
+            writingPlatform: "執筆",
         },
         pageTitles: {
             home: "作成",

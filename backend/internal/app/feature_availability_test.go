@@ -20,7 +20,7 @@ func TestFeatureAvailabilityDefaultsToDisableFrontendModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setting.TeamsEnabled || setting.EcommerceEnabled || setting.EcommerceVideoEnabled {
+	if setting.TeamsEnabled || setting.EcommerceEnabled || setting.EcommerceVideoEnabled || setting.WritingPlatformEnabled {
 		t.Fatalf("new features must default to disabled: %#v", setting)
 	}
 	if !setting.WelcomeEnabled {
@@ -45,7 +45,7 @@ func TestFeatureAvailabilityLegacySettingKeepsCustomChannelsEnabled(t *testing.T
 	if setting.ShortDramaEnabled || !setting.CustomChannelsEnabled || setting.FrontendModelsEnabled || !setting.PluginCenterEnabled || !setting.SystemPluginsVisibleToUsers {
 		t.Fatalf("FeatureAvailability() = %#v", setting)
 	}
-	if setting.TeamsEnabled || setting.EcommerceEnabled || setting.EcommerceVideoEnabled {
+	if setting.TeamsEnabled || setting.EcommerceEnabled || setting.EcommerceVideoEnabled || setting.WritingPlatformEnabled {
 		t.Fatalf("new features must default to disabled: %#v", setting)
 	}
 	if !setting.WelcomeEnabled {
@@ -75,17 +75,20 @@ func TestWelcomeAvailabilityCanBeDisabledAndReenabled(t *testing.T) {
 func TestUpdateFeatureAvailabilityPersistsAndAudits(t *testing.T) {
 	svc, db := newFeatureAvailabilityTestService(t)
 	actor := &model.User{ID: "admin-1", Role: model.UserRoleAdmin}
-	want := FeatureAvailability{ShortDramaEnabled: false, TaskCenterEnabled: true, CreditsEnabled: false, CustomChannelsEnabled: true, PluginCenterEnabled: false, SystemPluginsVisibleToUsers: false}
+	want := FeatureAvailability{ShortDramaEnabled: false, TaskCenterEnabled: true, CreditsEnabled: false, CustomChannelsEnabled: true, PluginCenterEnabled: false, SystemPluginsVisibleToUsers: false, WritingPlatformEnabled: true}
 
 	setting, err := svc.UpdateFeatureAvailability(actor, want)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !setting.Configured || setting.ShortDramaEnabled || !setting.TaskCenterEnabled || setting.CreditsEnabled || !setting.CustomChannelsEnabled || setting.PluginCenterEnabled || setting.SystemPluginsVisibleToUsers || setting.InspirationSourcesVisible {
+	if !setting.Configured || setting.ShortDramaEnabled || !setting.TaskCenterEnabled || setting.CreditsEnabled || !setting.CustomChannelsEnabled || setting.PluginCenterEnabled || setting.SystemPluginsVisibleToUsers || setting.InspirationSourcesVisible || !setting.WritingPlatformEnabled {
 		t.Fatalf("UpdateFeatureAvailability() = %#v", setting)
 	}
 	if enabled, err := svc.FeatureEnabled(FeaturePluginCenter); err != nil || enabled {
 		t.Fatalf("FeatureEnabled(pluginCenter) = %v, %v", enabled, err)
+	}
+	if enabled, err := svc.FeatureEnabled(FeatureWritingPlatform); err != nil || !enabled {
+		t.Fatalf("FeatureEnabled(writingPlatform) = %v, %v", enabled, err)
 	}
 	if err := svc.RequireFeature(FeatureShortDrama); err == nil {
 		t.Fatal("RequireFeature(shortDrama) error = nil")

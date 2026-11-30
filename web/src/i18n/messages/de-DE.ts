@@ -53,6 +53,7 @@ export const deDE: Messages = {
             canvas: "Freier Canvas",
             toolboxImage: "Bildgenerierung",
             toolboxVideo: "Videogenerierung",
+            writingPlatform: "Zhimo Writing",
             skills: "Skills",
             plugins: "Plugins",
             assets: "Assets",
@@ -68,6 +69,7 @@ export const deDE: Messages = {
             skills: "Skills",
             plugins: "Plugins",
             tasks: "Verlauf",
+            writingPlatform: "Schreiben",
         },
         pageTitles: {
             home: "Erstellen",

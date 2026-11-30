@@ -77,6 +77,21 @@ describe("workspace route loading", () => {
         expect(navigation).not.toContain('to: "/home"');
     });
 
+    test("keeps the writing platform behind its feature flag and opens it externally", () => {
+        const navigation = source("../src/components/layout/workspace-sidebar-nav.tsx");
+        const layout = source("../src/layouts/user-layout.tsx");
+        const api = source("../src/services/api/auth.ts");
+
+        expect(navigation).toContain("writingPlatformEnabled");
+        expect(navigation).toContain('href: "https://xie.zhimo.pro/"');
+        expect(navigation).toContain('target="_blank"');
+        expect(navigation).toContain('rel="noopener noreferrer"');
+        expect(api).toContain("getPublicFeatureAvailability");
+        expect(api).toContain('"/public/features"');
+        expect(layout).toContain("getPublicFeatureAvailability");
+        expect(layout).toContain('window.addEventListener("focus", refresh)');
+    });
+
     test("preloads canvas detail and paints opening feedback before navigation", () => {
         const modules = source("../src/lib/workspace-route-modules.ts");
         const router = source("../src/router.tsx");

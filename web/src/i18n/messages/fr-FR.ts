@@ -53,6 +53,7 @@ export const frFR: Messages = {
             canvas: "Canevas libre",
             toolboxImage: "Génération d'images",
             toolboxVideo: "Génération de vidéos",
+            writingPlatform: "Zhimo Writing",
             skills: "Compétences",
             plugins: "Extensions",
             assets: "Ressources",
@@ -68,6 +69,7 @@ export const frFR: Messages = {
             skills: "Comp.",
             plugins: "Ext.",
             tasks: "Hist.",
+            writingPlatform: "Écrire",
         },
         pageTitles: {
             home: "Créer",

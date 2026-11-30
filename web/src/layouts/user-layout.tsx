@@ -13,7 +13,7 @@ import { useUserStore } from "@/stores/use-user-store";
 import { TeamInvitationCenter } from "@/components/layout/team-invitation-center";
 import { TeamSpaceDirectoryHost } from "@/components/layout/team-space-directory";
 import { AgentPageActivity } from "@/components/layout/agent-page-activity";
-import { getFeatureAvailability } from "@/services/api/auth";
+import { getFeatureAvailability, getPublicFeatureAvailability } from "@/services/api/auth";
 import "@/styles/workspace-product.css";
 import "@/styles/workspace-menus.css";
 
@@ -48,21 +48,23 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     }, [pathname, userId, admin, features, referralAvailable]);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
     useEffect(() => {
-        if (!userId || adminWorkspace) return;
+        if (adminWorkspace) return;
         let active = true;
         const refresh = async () => {
             if (document.visibilityState !== "visible") return;
             try {
-                const { features } = await getFeatureAvailability();
+                const { features } = userId ? await getFeatureAvailability() : await getPublicFeatureAvailability();
                 if (active && useUserStore.getState().user?.id === userId) useUserStore.getState().setFeatures(features);
             } catch (error) {
                 if (active) console.warn("工作台功能开放状态刷新失败", error);
             }
         };
         document.addEventListener("visibilitychange", refresh);
+        window.addEventListener("focus", refresh);
         return () => {
             active = false;
             document.removeEventListener("visibilitychange", refresh);
+            window.removeEventListener("focus", refresh);
         };
     }, [userId, adminWorkspace]);
     // Agent 停靠在画布右侧时，工作区让出同样的宽度，画布、顶栏和角落控件都不被遮挡。
