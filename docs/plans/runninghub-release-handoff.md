@@ -12,7 +12,7 @@
 | 上游主线 | `upstream/main` = `a2ecc6a0` | 上游正式标签 `v1.9.0` 已存在 |
 | 分辨率收敛提交 | `e944a2b4` | 客户公开规格为 480P / 720P / 1080P，分别对应 0.4 / 0.9 / 2.0 MP |
 | 算力档位提交 | `1c378175`（发布分支 `1b98a6e7`） | 规格行绑定 RunningHub Standard / Plus / Ultra |
-| 当前发布状态 | `codex/release-v1.9.0-final` 已合并并完成专项修复 | 合并提交 `088c03c3`，待最终验证、提交和用户确认后推送发版 |
+| 当前发布状态 | `codex/release-v1.9.0-final` 已合并并通过最终 Linux 验证 | 当前提交 `7e76873c`，待 `cut-release --dry-run`、推送、打标签和 Release |
 | 生产状态 | 未由本轮修改 | 不在代码仓库写入 API Key、数据库、OSS 或服务器配置 |
 
 ### 不能直接当作发布基线的状态
@@ -107,6 +107,14 @@
 - 发布工作树：`E:\zm-ai-canvas-release-v1.9.0-final`，分支 `codex/release-v1.9.0-final`。修改集中在 RunningHub 结算、集成测试和文档，根工作树的用户修改未触碰。
 - 已验证：新订单按次预留、成功结算、退款恢复和重复调用幂等路径已改为固定价断言；`go test ./internal/provider/runninghub -count=1`、`go test ./internal/app -run '^TestRunningHubSystem' -count=1` 和空跑编译通过；完整 RunningHub SQLite 集成测试已尝试，但被 Windows `CGO_ENABLED=0` 的 `go-sqlite3` stub 阻断；旧运行时补扣人工核对测试已删除，避免继续固化历史口径。未验证：最终 Linux 全量验证、干净工作树提交后的 Release dry-run、推送和生产部署。
 - 下一步：完成后端专项和 Linux 验证，清理未提交改动，运行 `cut-release.mjs --dry-run`，等待用户确认后再推送、打标签和创建 Release。
+
+### 2026-11-30 · v1.9.0 最终验证完成
+
+- 原因：修正 RunningHub 短剧入口测试对上游提示词格式的旧断言，保持“参考图已绑定”的行为验证。
+- 提交：`7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 保持干净；根工作树用户修改未触碰。
+- 已验证：`TestRunningHubEntryIntegrationDrama` 在 Linux 通过；`scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4` 共 14 项、失败 0 项，用时 518.6 秒；Web E2E 因本次无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。
+- 当前状态：没有未完成合并冲突；上游 `v1.9.0` 已正式发布；影策 `origin/main`、影策标签、GitHub Release 和生产部署尚未执行。
+- 下一步：运行 `bun scripts/cut-release.mjs --dry-run --version v1.9.0 --branch codex/release-v1.9.0-final`，核对条目后推送主线、打正式标签并等待 CI/Release 结果。
 
 ### 2026-11-30 · 上游 v1.9.0 合并与发布准备
 

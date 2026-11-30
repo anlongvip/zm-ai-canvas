@@ -8,7 +8,7 @@
 | --- | --- |
 | 生产版本 | **`v1.8.6`**，Schema **105**（官方素材账本 4/4，五服务 healthy）—— 本轮未执行生产更新 |
 | 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
-| 当前发布提交 | 合并 `088c03c3`，算力档位 `1b98a6e7`（源提交 `1c378175`）；尚未推送、打影策标签或创建 Release |
+| 当前发布提交 | `7e76873c`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；尚未推送、打影策标签或创建 Release |
 | 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
@@ -19,9 +19,16 @@
 - 合并：`088c03c318f9fe35ccfb09577bd6c8fa8de58abf`。RunningHub 算力档位保留在 `1b98a6e72bb1f358695bcd75625aaa3765baa6f1`，源提交 `1c378175b99404625ad40521b5b1fd241e9544fa`。
 - 冲突与适配：已处理 finance、Host Updater、计费仓储、模型能力和短剧协议等共同修改；字段跟随上游改为参考音视频总时长；Host Updater 正式版本筛选与 Windows 回退测试已修复。
 - Schema：`110 → 119`，涉及兑换与积分池、短剧分集与制作方案、请求协议快照、视频剪点和 MCP 模板。生产尚未迁移。
-- 已验证：`go test ./internal/hostupdate/...` 通过；`go test ./internal/app -run 'TestModelCapability' -count=1` 通过；前端专项 171 项通过，typecheck、生产构建、lint 和迁移版本匹配通过。
-- 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 无法运行，开启 CGO 时缺少 `gcc`。RunningHub 工作台/画布/短剧完整入口、账单恢复并发和 Repository SQLite 恢复待 Linux 验证环境覆盖。`scripts/verify-linux.ps1` 尚未对最终提交运行。
-- 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。待 Linux 验证和 `cut-release --dry-run` 完成后，再按用户确认推送与打影策标签。
+- 已验证：`go test ./internal/hostupdate/...`、模型能力专项、前端专项 171 项、typecheck、生产构建、lint、迁移版本匹配、RunningHub 入口测试均通过；最终提交 `7e76873c` 在 Linux 验证环境运行 `scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4` 共 14 项、失败 0 项，用时 518.6 秒。Web E2E 因无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。
+- 未验证：Windows 本机 SQLite 集成路径因默认 `CGO_ENABLED=0` 无法运行，开启 CGO 时缺少 `gcc`；`cut-release --dry-run`、影策远端 CI/Release 附件、镜像摘要和生产更新仍未验证。
+- 生产动作：未执行后台更新、服务器配置、Docker 或 systemd 操作。下一步运行 `cut-release --dry-run`，核对后推送主线和正式标签。
+
+## v1.9.0 最终验证记录（2026-11-30）
+
+- 发布工作树：`E:\zm-ai-canvas-release-v1.9.0-final`，分支 `codex/release-v1.9.0-final`，提交 `7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，工作区干净且无未完成冲突。
+- 业务口径：RunningHub 客户侧统一按次冻结、结算和退款恢复，`usage.taskCostTime`、`consumeCoins`、`consumeMoney` 不参与用户扣费、平台成本或利润计算；当前数据为测试数据，不新增历史运行时计费兼容逻辑。
+- 验证：Linux `verify-linux.ps1` 14 项通过、0 失败、518.6 秒；定向 `TestRunningHubEntryIntegrationDrama` 通过。Web E2E 因无预演台改动跳过，Payment plugin 双架构构建待 CI。
+- 尚未执行：`cut-release --dry-run`、推送 `origin/main`、影策 `v1.9.0` 标签和 GitHub Release、生产后台更新、Docker/systemd 或数据库迁移。
 
 ### RunningHub 纯按次结算决定（2026-11-30）
 

@@ -50,7 +50,9 @@ PR 通过和合入不等于生产已更新。发布使用自己仓库构建的�
 
 逐项核对并处理了 `finance.go`、Host Updater、计费仓储、模型能力、短剧协议和任务恢复相关共同修改。上游将参考媒体限制字段统一为总时长字段，二开默认配置、前端配置和短剧测试替身已同步；Host Updater 继续只选择正式版本并跳过 prerelease。当前内测数据均为测试数据，RunningHub 新订单只按 `fixed_request` 结算，不读取或计算 `taskCostTime` 成本；上游 `usage` 仅保留作审计。Schema 从 110 升至 119，生产迁移尚未执行。
 
-验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过；本次固定价改动的 provider 专项、RunningHub 系统专项和后端空跑编译通过。Windows 本机的完整 SQLite 集成测试因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 而无法运行，开启 CGO 时缺少 C 编译器；RunningHub 工作台、画布、短剧完整 SQLite 集成、账单恢复并发和 Repository SQLite 恢复仍待 Linux 验证环境覆盖。当前尚未推送、打影策标签、创建 Release 或部署生产。
+验证结果：Host Updater 全包测试通过，模型能力专项测试通过，前端专项 171 项、typecheck、生产构建和 lint 已通过，迁移版本匹配通过；本次固定价改动的 provider 专项、RunningHub 系统专项、短剧入口断言和后端空跑编译通过。最终在 Linux 验证环境运行 `scripts/verify-linux.ps1 -Distro zm-ai-canvas-ci -Jobs 4`，14 项全部通过、失败 0 项，用时 518.6 秒。Web E2E 因本次无预演台改动跳过，Payment plugin 双架构构建由 CI 覆盖。Windows 本机 SQLite 集成路径仍因 `CGO_ENABLED=0` 使用 go-sqlite3 stub 无法运行，开启 CGO 时缺少 C 编译器。当前尚未推送、打影策标签、创建 Release 或部署生产。
+
+最终验证提交为 `7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，其父提交为 `e89684c8b490b02b392b0032011a0dba0038ad3b`。该提交只更新 RunningHub 短剧入口测试对上游实际提示词 `随附参考图：Sphere` 的断言，没有改变业务逻辑。
 
 上一轮：以 `origin/main` 的 `v1.8.3`（`94023796`）为基线，合并作者 `ee6c0ee2..c8d274f4`（作者 v1.8.4 与 v1.8.4.1）共 65 个提交、923 个文件，Schema 由 92 升至 98；合并冲突 2 处（Agent 画布事件测试的注释、模型能力保存路径），`model_capability.go` 按上游「已保存能力由管理员决定、型号建议只构造默认配置」处理并保留 RunningHub 档位校验。
 
