@@ -8,7 +8,7 @@
 | --- | --- |
 | 最近已验证生产版本 | **`v1.8.6`**，Schema **105**（2026-11-18 核对时官方素材账本 4/4、五服务 healthy）；本轮未读取线上状态 |
 | 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
-| 当前发布提交 | 标签 `v1.9.0` 为 `ba8ec6af`（合并 `088c03c3`，算力档位 `1b98a6e7`，源提交 `1c378175`）；发布后在主线追加发布证据 |
+| 当前发布提交 | 标签 `v1.9.0.1` 为 `a1e2bf71`（智墨写作入口与游客功能列表修复）；生产是否已升级未核对 |
 | 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
@@ -30,6 +30,15 @@
 - Release 附件：`docker-compose.deploy.yml` 5.71 KB，`sha256:fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 6.59 MB，`sha256:5d042e7dfa746fa1569dec06abdb2472662068187e717030788a0fe905b414d4`；Host Updater arm64 6.13 MB，`sha256:64bcf5a0f6261a67c4d25bd331bdfdcf071ff4b19467a9a32c7f640940d928be`；`SHA256SUMS` 212 Bytes，`sha256:ffbf4e550831d63679fe177cf3a9a8f53e89524cd4c22e817a61b6efc0b95b73`。
 - 未验证：三张 GHCR 业务镜像的精确 digest。Windows 本机无 Docker CLI，匿名 GitHub API 查询受速率限制；Actions 页面已确认对应 manifest 发布任务成功。
 - 生产动作：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。最近一次有记录的生产状态为 `v1.8.6` / Schema `105`（2026-11-18），本轮未重新核对线上；管理员可在后台手动检查更新，升级后需核对 Schema `119`、五服务健康、三镜像 digest 和任务访问。
+
+## v1.9.0.1 正式 Release（2026-12-01）
+
+- 发布范围：补发「智墨写作」后台开关、新窗口入口及游客侧栏功能状态同步。功能提交 `f04218b9266e61395694d27876503587a33e5286`，合并提交 `293d1274263f17e4bdd5a66570774a97989740a6`，发布提交及 tag `v1.9.0.1` 均为 `a1e2bf7145d2574cf9ee113ff3c71c8973995371`。`upstream/main` `a2ecc6a0` 已包含在 `origin/main`，本版无新增上游同步。
+- Schema：保持 `119`，本版只扩展现有功能开放 JSON 设置，不新增数据库迁移。
+- 验证：Linux 推送前检查在功能合并提交上 **13/13 通过**（516.9 秒；无预演台改动，E2E 按规则跳过）。发布元数据提交只改 `VERSION` 与 `CHANGELOG.md`，复核通过且无其他适用检查。GitHub main Run `46538954196` 与 tag Run `46538983446` 均整体成功，标签流水线含 Quality checks、镜像构建 / manifest 发布及 Release 资产作业。
+- Release 附件：四个下载地址均返回 HTTP 200。`docker-compose.deploy.yml` 5,847 B，SHA256 `fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 6,906,040 B，SHA256 `9edf2f696ab419f5d4323849942fef5d9c27c16c7a140e4e3d90235c76b370d4`；Host Updater arm64 6,422,712 B，SHA256 `279850e83bb64d42291ea9c68251e7145c4d682b07060575b2c44bbaf1a9985c`；`SHA256SUMS` 212 B，SHA256 `ff4bc2278bc4d8b9c76f2893a9cdb0935beeda42519c97b0fde03b6326a0fee2`。两个 updater 的实际哈希与清单内容一致。附件副本及验证记录保存在 `.local/cache/release-v1.9.0.1/`。
+- 未验证：三张 GHCR 镜像的精确 digest；匿名 Registry 读取被拒绝（403），没有读取或输出 Actions Secret。Actions 镜像构建和 manifest 发布作业整体成功。
+- 生产动作：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。最近有记录的生产版本仍为 `v1.8.6` / Schema `105`，线上状态未重新核对。管理员可在后台手动「检查更新 → 开始更新」；升级后核对版本 `v1.9.0.1`、Schema `119`、五服务健康、三镜像 digest、任务与视频访问，以及「功能开放 → 插件与记录 → 智墨写作」开关和游客侧栏显示。
 
 ## v1.9.0 最终验证记录（2026-11-30）
 
