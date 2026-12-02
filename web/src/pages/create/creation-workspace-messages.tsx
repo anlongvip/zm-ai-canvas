@@ -305,6 +305,10 @@ export function MediaResult({
     const [previewUrl, setPreviewUrl] = useState("");
     const [previewStorageKey, setPreviewStorageKey] = useState<string | undefined>(undefined);
     const [previewType, setPreviewType] = useState<"image" | "video">("image");
+    const closePreview = () => {
+        setPreviewUrl("");
+        setPreviewStorageKey(undefined);
+    };
     const assets = useAssetStore((state) => state.assets);
     const storedResultUrls = item.resultUrls || [];
     const assetResultStorageKeys = creationResultStorageKeysForMessage(assets, { messageId: item.id, taskIds: item.taskIds || [] });
@@ -526,15 +530,7 @@ export function MediaResult({
                     }
                 />
             ) : null}
-            <CreationMediaPreviewModal
-                url={previewUrl}
-                type={previewType}
-                storageKey={previewStorageKey}
-                onClose={() => {
-                    setPreviewUrl("");
-                    setPreviewStorageKey(undefined);
-                }}
-            />
+            <CreationMediaPreviewModal url={previewUrl} type={previewType} storageKey={previewStorageKey} onClose={closePreview} />
         </div>
     );
 }
