@@ -49,22 +49,33 @@ describe("快速创作结果展示地址", () => {
 });
 
 describe("创作消息结果恢复", () => {
-    test("任务快照缺少结果字段时仍能从已落库素材恢复稳定定位", () => {
+    test("部分结果已回填时仍能从素材库恢复同一消息的全部素材键", () => {
         const assets = [
             {
                 id: "asset-1",
-                kind: "video",
-                title: "镜头",
+                kind: "image",
+                title: "图片 1",
                 coverUrl: "",
                 tags: [],
                 createdAt: "",
                 updatedAt: "",
                 metadata: { source: "generation-task", taskId: "task-1", messageId: "message-1", outputIndex: 0 },
-                data: { url: "/api/resources/video-1/file", storageKey: "resource:video-1", width: 0, height: 0, bytes: 1, mimeType: "video/mp4" },
+                data: { dataUrl: "/api/resources/image-1/file", storageKey: "resource:image-1", width: 0, height: 0, bytes: 1, mimeType: "image/png" },
+            },
+            {
+                id: "asset-2",
+                kind: "image",
+                title: "图片 2",
+                coverUrl: "",
+                tags: [],
+                createdAt: "",
+                updatedAt: "",
+                metadata: { source: "generation-task", taskId: "task-2", messageId: "message-1", outputIndex: 0 },
+                data: { dataUrl: "/api/resources/image-2/file", storageKey: "resource:image-2", width: 0, height: 0, bytes: 1, mimeType: "image/png" },
             },
         ] as never[];
 
-        expect(creationResultStorageKeysForMessage(assets, { messageId: "message-1", taskIds: ["task-1"] })).toEqual(["resource:video-1"]);
+        expect(creationResultStorageKeysForMessage(assets, { messageId: "message-1", taskIds: ["task-1", "task-2"] })).toEqual(["resource:image-1", "resource:image-2"]);
     });
 });
 
@@ -86,5 +97,24 @@ describe("MediaResult 不因地址变化重建或闪空态", () => {
 
     test("首次解析中不显示「没有返回可预览结果」", () => {
         expect(media).toContain("(!displayResultUrls.length && !resolving)");
+    });
+
+    test("已有部分 storageKey 时仍合并素材库里的完整批次结果", () => {
+        expect(media).toContain("creationResultStorageKeysForMessage(assets, { messageId: item.id, taskIds: item.taskIds || [] })");
+        expect(media).toContain("[...(item.resultStorageKeys || []), ...assetResultStorageKeys]");
+    });
+
+    test("缩略图加载或失败时仍可打开带稳定 storageKey 的大图预览", () => {
+        expect(media).not.toContain('if (mediaStates[key] !== "loaded") return;');
+        expect(media).toContain("setPreviewStorageKey(resultStorageKeys.includes(key) ? key : undefined)");
+    });
+});
+
+describe("创作多图任务恢复", () => {
+    const source = readFileSync(new URL("../src/pages/create/index.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+
+    test("部分成功后，未确认终态的批次任务继续进入恢复监听", () => {
+        expect(source).toContain("[...taskFailures, ...resourceFailures].some((entry) => !runtime.isGenerationTaskTerminalError(entry.reason))");
+        expect(source).toContain('status: "pending", syncInterrupted: true');
     });
 });

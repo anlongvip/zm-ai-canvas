@@ -1270,7 +1270,13 @@ export default function CreatePage() {
                     throw reason instanceof Error ? reason : new Error(t("create.page.noImageResult"));
                 }
                 if (failedCount) toast.warning(t("create.page.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }));
-                updateOriginAssistant((item) => ({ ...item, content: failedCount ? t("create.status.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }) : t("create.status.imageGenerated") }));
+                const content = failedCount ? t("create.status.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }) : t("create.status.imageGenerated");
+                if (failedCount && [...taskFailures, ...resourceFailures].some((entry) => !runtime.isGenerationTaskTerminalError(entry.reason))) {
+                    handedOverToRecovery = true;
+                    updateOriginAssistant((item) => ({ ...item, status: "pending", syncInterrupted: true, error: undefined, errorKind: undefined, content, createdAt: assistantMessage.createdAt }));
+                    return;
+                }
+                updateOriginAssistant((item) => ({ ...item, content }));
             } else {
                 const result = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
                     runtime.runBackendGenerationTask({

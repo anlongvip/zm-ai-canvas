@@ -24,7 +24,7 @@ import { getResourceAccess, resolveResourceAccessURL, resolveResourceUrl, resour
 import { CachedResourceImage } from "@/components/cached-resource-image";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { useAssetStore, type Asset, type ImageAsset, type VideoAsset } from "@/stores/use-asset-store";
-import { creationResultAssetIds, creationResultStorageKeys } from "@/lib/canvas/canvas-asset-handoff";
+import { creationResultAssetIds, creationResultStorageKeysForMessage } from "@/lib/canvas/canvas-asset-handoff";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { resolveImageUrl } from "@/services/image-storage";
 import { Button } from "antd";
@@ -307,7 +307,8 @@ export function MediaResult({
     const [previewType, setPreviewType] = useState<"image" | "video">("image");
     const assets = useAssetStore((state) => state.assets);
     const storedResultUrls = item.resultUrls || [];
-    const resultStorageKeys = item.resultStorageKeys?.length ? item.resultStorageKeys : creationResultStorageKeys(assets, { messageId: item.id, taskIds: item.taskIds || [], resultUrls: storedResultUrls });
+    const assetResultStorageKeys = creationResultStorageKeysForMessage(assets, { messageId: item.id, taskIds: item.taskIds || [] });
+    const resultStorageKeys = Array.from(new Set([...(item.resultStorageKeys || []), ...assetResultStorageKeys]));
     // 展示地址按 storageKey 保存；effect 重跑（素材库更新、续签）时不回退到历史 hint。
     const [resolvedByKey, setResolvedByKey] = useState<Record<string, string>>({});
     const [failedByKey, setFailedByKey] = useState<Record<string, boolean>>({});
@@ -381,7 +382,7 @@ export function MediaResult({
     const resultAssetIds = alignedResultUrls.length || resultStorageKeys.length ? creationResultAssetIds(assets, { messageId: item.id, taskIds: item.taskIds || [], resultUrls: alignedResultUrls, resultStorageKeys }) : [];
     const expectedResultCount = resultStorageKeys.length || alignedResultUrls.length;
     const canContinueWithResults = expectedResultCount > 0 && resultAssetIds.length === expectedResultCount;
-    if (item.status === "pending") return <CreationMediaPending item={item} refreshing={refreshingResult} onRefresh={onRefreshResult} onRetry={onRetryFailure} />;
+    if (item.status === "pending" && !expectedResultCount) return <CreationMediaPending item={item} refreshing={refreshingResult} onRefresh={onRefreshResult} onRetry={onRetryFailure} />;
     if ((item.status === "error" || item.status === "cancelled") && !expectedResultCount) return <CreationMediaFailure item={item} refreshing={refreshingResult} onRefresh={onRefreshResult} onRecoverMedia={onRecoverMedia} onRetry={onRetryFailure} />;
     // 远端结果首次解析中不显示空态，避免先闪「没有返回可预览结果」再出现结果。
     if (!expectedResultCount || (!displayResultUrls.length && !resolving))
@@ -447,12 +448,12 @@ export function MediaResult({
                             data-media-state={mediaStates[key] || "loading"}
                             style={creationResultTileStyle(naturalRatios[key] || creationResultAssetRatio(assets, key) || fallbackRatio)}
                             onClick={() => {
-                                if (mediaStates[key] === "error") return retryResultMedia(key);
-                                if (mediaStates[key] !== "loaded") return;
+                                if (mediaStates[key] === "error") retryResultMedia(key);
                                 setPreviewType("image");
                                 setPreviewUrl(url);
+                                setPreviewStorageKey(resultStorageKeys.includes(key) ? key : undefined);
                             }}
-                            aria-label={mediaStates[key] === "error" ? "图片加载失败，点击重新加载" : mediaStates[key] === "loaded" ? "预览生成图片" : "图片加载中"}
+                            aria-label={mediaStates[key] === "error" ? "预览生成图片，图片加载失败时可重新加载" : "预览生成图片"}
                             aria-busy={mediaStates[key] === "loaded" || mediaStates[key] === "error" ? undefined : true}
                         >
                             <img
@@ -512,7 +513,28 @@ export function MediaResult({
                     </a>
                 ))}
             </div>
-            <CreationMediaPreviewModal url={previewUrl} type={previewType} onClose={() => setPreviewUrl("")} />
+            {item.status === "pending" ? (
+                <CreationMediaNotice
+                    tone="warning"
+                    icon={CloudOff}
+                    title="部分结果已返回，其余任务仍在同步"
+                    description="已返回的图片可以继续查看；重新获取会继续跟进原任务，不会重新生成。"
+                    actions={
+                        <CreationNoticeButton primary icon={RefreshCw} busy={refreshingResult} busyLabel="正在获取" onClick={onRefreshResult}>
+                            重新获取结果
+                        </CreationNoticeButton>
+                    }
+                />
+            ) : null}
+            <CreationMediaPreviewModal
+                url={previewUrl}
+                type={previewType}
+                storageKey={previewStorageKey}
+                onClose={() => {
+                    setPreviewUrl("");
+                    setPreviewStorageKey(undefined);
+                }}
+            />
         </div>
     );
 }
