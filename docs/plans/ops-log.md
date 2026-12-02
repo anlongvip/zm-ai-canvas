@@ -40,6 +40,15 @@
 - 未验证：三张 GHCR 镜像的精确 digest；匿名 Registry 读取被拒绝（403），没有读取或输出 Actions Secret。Actions 镜像构建和 manifest 发布作业整体成功。
 - 生产动作：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。最近有记录的生产版本仍为 `v1.8.6` / Schema `105`，线上状态未重新核对。管理员可在后台手动「检查更新 → 开始更新」；升级后核对版本 `v1.9.0.1`、Schema `119`、五服务健康、三镜像 digest、任务与视频访问，以及「功能开放 → 插件与记录 → 智墨写作」开关和游客侧栏显示。
 
+## v1.9.0.2 正式 Release（2026-12-02）
+
+- 发布提交及 tag：`5ccd7271696ea850f59f4f8989ceebe49be2e0ab`；main 快进推送成功。修复创作批量图片结果恢复和图片预览重复点击问题。Schema 目标仍为 `119`，本次无数据库迁移。
+- 验证：本地 Linux `scripts/verify-linux.ps1` **13 项通过、0 失败**（450.0 秒）；本地生产构建和专项前端测试通过。GitHub main Run `46790096055` 全绿；tag Run `46790101050` 全绿，含 Web E2E、后端分片、Agent 检查、三张业务镜像 manifest 与 Release 资产。
+- Release：[`v1.9.0.2`](https://github.com/anlongvip/zm-ai-canvas/releases/tag/v1.9.0.2) 四附件齐全。验证副本在 `.local/cache/release-v1.9.0.2/`；`docker-compose.deploy.yml` SHA256 `fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 `8ea5a64a990f9432eb5fb486c259f8ae9df4379490052c594fd6bf59c29ef5b4`，arm64 `ef379d95908021cbbafef0e7db44a1aaf43e381a945a6356ce1dcb290368e0cd`，均与 `SHA256SUMS` 一致；`SHA256SUMS` 文件 SHA256 `a3c70482d3bec449b09872d8dfee9fa3666129524192e910064d476d071916a2`。
+- 镜像 manifest：Web `sha256:06ddab270b404aa6daa3347727fe28b89720d1089a065e4700f27b1e9f5b0925`，Backend `sha256:900d19c4bb6a4e1d0dea162a83022a25a6f37ea59fb9b5f96144fb4b6a701a41`，yingce-agent `sha256:482a4b719c0a11abd302ef10f8c909d11d5f3126c62771407c477e7b149597cd`；发布日志显示三个版本 tag 均指向本次 tag 提交。
+- 流水线偏差：tag Run 的三个 amd64 镜像步骤实际再次执行了 `docker buildx build`，而不是按流程跳过构建并复用 main 产物。最终 tag manifest 发布成功；该重复构建不影响本次发布可用性，但需在后续检查镜像复用条件。
+- 未验证：生产后台升级、Schema 实际迁移、真实生成与历史资源访问均未执行。由管理员在后台手动更新后核对版本、Schema 119、五服务健康、三镜像 digest 及任务/视频访问。
+
 ## v1.9.0 最终验证记录（2026-11-30）
 
 - 发布工作树：`E:\zm-ai-canvas-release-v1.9.0-final`，分支 `codex/release-v1.9.0-final`，提交 `7e76873ca3e72bf399ff9b37cd75c7e9974ef06e`，工作区干净且无未完成冲突。
