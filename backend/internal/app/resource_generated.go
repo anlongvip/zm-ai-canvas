@@ -13,9 +13,11 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -89,6 +91,20 @@ func (s *Service) persistGeneratedMediaValueMode(userID string, value interface{
 						item["durationMs"] = duration
 					}
 				}
+				// The legacy migration traverses inputs as well as results. Probe only new generated output.
+				if kind == "video" && enforceQuota && (width <= 1 || height <= 1 || duration <= 0) {
+					info, probeErr := s.probeInlineGeneratedVideo(data)
+					if probeErr != nil {
+						slog.Warn("generated video metadata probe failed", "error", probeErr)
+					} else {
+						if (width <= 1 || height <= 1) && info.Width > 0 && info.Height > 0 {
+							width, height = info.Width, info.Height
+						}
+						if duration <= 0 && info.DurationMs > 0 {
+							duration = info.DurationMs
+						}
+					}
+				}
 				quotaDay := ""
 				if enforceQuota {
 					quotaDay, err = s.reserveGeneratedResourceQuota(userID, int64(len(data)))
@@ -122,6 +138,9 @@ func (s *Service) persistGeneratedMediaValueMode(userID string, value interface{
 				item["mimeType"] = resource.MimeType
 				item["width"] = resource.Width
 				item["height"] = resource.Height
+				if kind == "video" && resource.DurationMs > 0 {
+					item["durationMs"] = resource.DurationMs
+				}
 			}
 		}
 		for key, child := range item {
@@ -135,6 +154,19 @@ func (s *Service) persistGeneratedMediaValueMode(userID string, value interface{
 	default:
 		return value, nil
 	}
+}
+
+func (s *Service) probeInlineGeneratedVideo(data []byte) (mediaProbeInfo, error) {
+	if !mediaProbeAvailable() {
+		return mediaProbeInfo{}, errMediaProbeUnavailable
+	}
+	name, err := s.stageInlineMedia(data)
+	if err != nil {
+		return mediaProbeInfo{}, err
+	}
+	path := s.mediaTempPath(name)
+	defer os.Remove(path)
+	return probeMediaFile(context.Background(), path)
 }
 
 func inlineMediaValue(item map[string]interface{}) string {

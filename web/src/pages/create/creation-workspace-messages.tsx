@@ -791,7 +791,10 @@ function CreationSignedVideo({ storageKey, src = "", ...props }: Omit<VideoHTMLA
 }
 
 export function CreationMediaPreviewModal({ url, storageKey, type, onClose }: { url: string; storageKey?: string; type: "image" | "video"; onClose: () => void }) {
-    if (type === "image") return <CanvasImagePreview storageKey={storageKey} src={url} alt="媒体预览" onClose={onClose} />;
+    if (type === "image") {
+        // CanvasImagePreview keeps its own close animation state until it unmounts.
+        return url || storageKey ? <CanvasImagePreview storageKey={storageKey} src={url} alt="媒体预览" onClose={onClose} /> : null;
+    }
 
     return (
         <AppModal flush open={Boolean(url)} title={null} footer={null} centered destroyOnHidden width="min(1160px, calc(100vw - 32px))" onCancel={onClose} className="creation-media-preview-modal">

@@ -30,6 +30,7 @@ const { createRoot } = await import("react-dom/client");
 const { ConfigProvider } = await import("antd");
 const { CanvasImagePreview } = await import("../src/components/canvas/canvas-image-preview");
 const { CanvasViewport } = await import("../src/components/canvas/canvas-viewport");
+const { MediaResult } = await import("../src/pages/create/creation-workspace-messages");
 
 afterAll(() => {
     dom.happyDOM.abort();
@@ -360,5 +361,45 @@ test("Esc 关闭预览并把焦点还给打开预览的控件", async () => {
     } finally {
         await f.dispose();
         trigger.remove();
+    }
+});
+
+test("同一张创作结果可在点击关闭和按 Esc 后重复打开", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const noop = () => {};
+    const closeButton = () => document.querySelector<HTMLButtonElement>(".canvas-image-preview-modal .ant-modal-close");
+    try {
+        await act(async () => {
+            root.render(
+                <ConfigProvider theme={{ token: { motion: false } }}>
+                    <MediaResult
+                        item={{ id: "assistant-1", role: "assistant", mode: "image", content: "图片已生成", createdAt: "2026-12-02T02:15:00.000Z", status: "done", resultUrls: [portrait] }}
+                        onRetryFailure={noop}
+                        onRefreshResult={noop}
+                        onRecoverMedia={noop}
+                        onCreateVariant={noop}
+                        onUseImageReference={noop}
+                        onContinueCanvas={noop}
+                        openingCanvas={false}
+                    />
+                </ConfigProvider>,
+            );
+        });
+        const thumbnail = host.querySelector<HTMLButtonElement>(".creation-image-result")!;
+        await act(async () => thumbnail.click());
+        expect(closeButton()).not.toBeNull();
+        await act(async () => closeButton()!.click());
+        expect(closeButton()).toBeNull();
+        await act(async () => thumbnail.click());
+        expect(closeButton()).not.toBeNull();
+        await act(async () => window.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as unknown as KeyboardEvent));
+        expect(closeButton()).toBeNull();
+        await act(async () => thumbnail.click());
+        expect(closeButton()).not.toBeNull();
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
     }
 });

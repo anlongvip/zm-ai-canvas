@@ -112,6 +112,35 @@ func TestStoreTaskMediaFileRecordsVideoDimensions(t *testing.T) {
 	}
 }
 
+func TestPersistInlineGeneratedVideoRecordsMetadata(t *testing.T) {
+	requireFFmpegTools(t)
+	s, db := newMediaRecoveryTestService(t)
+	task := seedMediaTask(t, db, providerConfig{})
+	path := filepath.Join(t.TempDir(), "generated.mp4")
+	writeTestVideo(t, path, 864, 480, nil)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.persistGeneratedMediaResult(task.UserID, map[string]interface{}{
+		"mode": "video", "video": map[string]interface{}{"dataUrl": dataURL("video/mp4", data)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	video := result["video"].(map[string]interface{})
+	if intValue(video["width"]) != 864 || intValue(video["height"]) != 480 || intValue(video["durationMs"]) != 1000 {
+		t.Fatalf("task result missing measured video metadata: %+v", video)
+	}
+	stored, err := s.repo.ResourceForUser(task.UserID, video["resourceId"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Width != 864 || stored.Height != 480 || stored.DurationMs != 1000 {
+		t.Fatalf("resource missing measured video metadata: %+v", stored)
+	}
+}
+
 // seedLocalVideoResource 在服务数据目录写入一段真实视频，并登记为尺寸未知（旧版本入库）的本地资源。
 func seedLocalVideoResource(t *testing.T, s *Service, userID string, width int, height int, tags map[string]string) *model.Resource {
 	t.Helper()

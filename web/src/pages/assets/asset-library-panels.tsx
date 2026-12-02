@@ -256,6 +256,8 @@ function CharacterArchive({ asset }: { asset: Extract<LibraryAsset, { kind: "ent
     );
 }
 
+type VideoArchiveMetadata = { width: number; height: number; durationMs: number };
+
 export function AssetDrawer({
     asset,
     onClose,
@@ -272,7 +274,9 @@ export function AssetDrawer({
 }) {
     const audio = asset?.kind === "audio" ? asset : null;
     const sampleRate = useAudioSampleRate(audio?.data.storageKey, audio?.data.url || "");
-    const facts = asset ? assetArchiveFacts(asset, sampleRate) : [];
+    const [metadata, setMetadata] = useState<(VideoArchiveMetadata & { assetId: string; url: string }) | null>(null);
+    const videoMetadata = asset?.kind === "video" && metadata?.assetId === asset.id && metadata.url === asset.data.url ? metadata : undefined;
+    const facts = asset ? assetArchiveFacts(asset, sampleRate, videoMetadata) : [];
     const kind = asset && isKnownAssetKind(asset.kind) ? asset.kind : undefined;
     const KindIcon = asset ? (kind ? assetKindIcons[kind] : FileText) : Clapperboard;
     return (
@@ -313,7 +317,23 @@ export function AssetDrawer({
                                     </span>
                                 </div>
                             ) : asset.kind === "video" ? (
-                                <video src={asset.data.url} controls className="asset-archive-preview-media" />
+                                <video
+                                    key={asset.id}
+                                    src={asset.data.url}
+                                    controls
+                                    preload="metadata"
+                                    className="asset-archive-preview-media"
+                                    onLoadedMetadata={(event) => {
+                                        const video = event.currentTarget;
+                                        setMetadata({
+                                            assetId: asset.id,
+                                            url: asset.data.url,
+                                            width: video.videoWidth,
+                                            height: video.videoHeight,
+                                            durationMs: Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration * 1000) : 0,
+                                        });
+                                    }}
+                                />
                             ) : (
                                 <AssetImageZoom asset={asset} />
                             )}
@@ -514,19 +534,22 @@ export function AssetImageZoom({ asset }: { asset: LibraryAsset & { kind: "image
     );
 }
 
-export function assetArchiveFacts(asset: LibraryAsset, audioSampleRate?: number) {
+export function assetArchiveFacts(asset: LibraryAsset, audioSampleRate?: number, videoMetadata?: VideoArchiveMetadata) {
     const facts: Array<{ label: string; value: string }> = [
         { label: "类型", value: assetKindLabel(asset.kind, asset.category) },
         { label: "分类", value: assetCategoryLabel(asset.category) },
     ];
     if (asset.kind === "image" || asset.kind === "video") {
-        const tier = asset.kind === "video" ? videoResolutionTierLabel(asset.data.width, asset.data.height) : imageResolutionTierLabel(asset.data.width, asset.data.height);
+        const hasStoredSize = asset.data.width > 1 && asset.data.height > 1;
+        const { width, height } = asset.kind === "video" && videoMetadata && !hasStoredSize ? videoMetadata : asset.data;
+        const tier = asset.kind === "video" ? videoResolutionTierLabel(width, height) : imageResolutionTierLabel(width, height);
         facts.push({ label: "清晰度", value: tier || "未知" });
-        facts.push({ label: "画幅", value: mediaAspectRatioLabel(asset.data.width, asset.data.height) || "未知" });
-        facts.push({ label: "尺寸", value: assetSizeLabel(asset.data.width, asset.data.height) });
+        facts.push({ label: "画幅", value: mediaAspectRatioLabel(width, height) || "未知" });
+        facts.push({ label: "尺寸", value: assetSizeLabel(width, height) });
     }
     if (asset.kind === "video" || asset.kind === "audio") {
-        facts.push({ label: "时长", value: formatAssetClock(asset.data.durationMs) || "未知" });
+        const durationMs = asset.data.durationMs || (asset.kind === "video" ? videoMetadata?.durationMs : undefined);
+        facts.push({ label: "时长", value: formatAssetClock(durationMs) || "未知" });
     }
     if (asset.kind === "audio") {
         const sampleRate = formatAudioSampleRate(audioSampleRate);
