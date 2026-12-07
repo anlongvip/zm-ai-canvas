@@ -44,6 +44,14 @@ PR 通过和合入不等于生产已更新。发布使用自己仓库构建的�
 
 本轮同步以 `origin/main` 的 `v1.8.4.1`（`795ba1bb`）为基线，合并作者 `c8d274f4..ac5e01ca`（作者 v1.8.5）共 16 个提交、199 个文件，Schema 由 98 升至 100。合并冲突 2 处（`CHANGELOG.md`、`scripts/verify-before-push.mjs`）：后者取上游新增的 `backend:pi-runtime`（`node --test`）并保留二开「只对改动 `.go` 文件 gofmt」以避开 Windows CRLF 误报。本轮上游未改动 `finance|billing|refund|payment|hostupdate` 文件，二开计费规则路径不变。发布前注意：`git fetch upstream --tags` 会把作者 tag `v1.8.4` / `v1.8.5` 拉进本地且指向作者提交，打自己的 tag 前必须删除，否则 `cut-release.mjs` 的 `lastTag()` 会误取作者 tag。另：验证环境共用 `/opt/canvas-ci/repo/web/node_modules`，上游新增前端依赖后需把最新 `package.json`/`bun.lock` 覆盖过去并 `bun install`，否则测试会报缺包（本轮 `papaparse`）。
 
+## v1.9.0.6 用户分组统计修复与正式 Release
+
+- 本版没有新增上游同步，基于已发布的 `v1.9.0.5` 修复 PostgreSQL 用户分组成员数统计。有效分组在子查询中计算后再聚合，避免绑定参数表达式比较导致的数据库错误。
+- 修复提交 `7f672ad3`，发布提交和 tag `v1.9.0.6` 均为 `eff69ceb2562f370b45158c6beebb22b793ce8f1`，已推送 `origin/main`。Schema 保持 `121`，无数据库迁移。
+- 验证：`scripts/verify-linux.ps1` **9 项通过、0 项失败**（485.8 秒）；无前端改动，Web 检查跳过。Payment plugin 双架构 Docker 构建由 GitHub Actions 覆盖。main Run `47770508757` 与 tag Run `47770549398` 均成功，Release 已发布，tag 轮复用 main 已验证镜像。
+- 三张镜像 digest、四项 Release 附件摘要和验证记录见 [运营日志](plans/ops-log.md)。
+- 生产：未执行后台更新、服务器操作或数据库迁移；生产状态本轮未重新核对。管理员在后台手动检查更新后，应确认用户分组成员数显示正常。
+
 ## v1.9.0.4 上游同步与正式 Release
 
 - 同步基线：影策 `origin/main=ea7a3008c435ddf617a1199d101142a947cba73e`（v1.9.0.3）；旧上游 SHA `f16676c300416aa296594f0f5bc4e6d41f85a171`，新上游 SHA `ff1211f762c9922e5b7ea89e7da69243be1e4c11`，上游新增 54 个提交。

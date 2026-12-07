@@ -7,11 +7,20 @@
 | 项 | 值 |
 | --- | --- |
 | 最近已验证生产版本 | **`v1.8.6`**，Schema **105**（2026-11-18 核对时官方素材账本 4/4、五服务 healthy）；本轮未读取线上状态 |
-| 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；本轮发布副本 `E:\zm-ai-canvas-release-cut-2026-12-07` 已完成 `v1.9.0.4` 发版 |
-| 当前发布提交 | 标签 `v1.9.0.4` 为 `1bf4da2f`；正式 Release 已发布，生产是否已升级未核对 |
+| 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；本轮发布工作树完成 `v1.9.0.6` 发版 |
+| 当前发布提交 | 标签 `v1.9.0.6` 为 `eff69ceb`；正式 Release 已发布，生产是否已升级未核对 |
 | 上游 | `upstream/main=ff1211f7`；Schema 目标 `121`，独立 yingce 迁移 5 项 |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
+
+## v1.9.0.6 用户分组统计修复（2026-12-07）
+
+- 原因与范围：修复用户分组列表在 PostgreSQL 下的成员计数聚合查询。查询先在子查询计算有效分组，再按计算列汇总，避免 PostgreSQL 将重复绑定参数视为不同表达式。
+- 提交与发布：修复提交 `7f672ad3`；发布提交及 tag `v1.9.0.6` 为 `eff69ceb2562f370b45158c6beebb22b793ce8f1`。发布工作树 `C:\Users\Administrator\.codex\worktrees\hotfix-user-group-counts\zm-ai-canvas` 保持干净。
+- 验证：Linux 推送前验证在最终发布提交上 **9 项通过、0 项失败**，用时 485.8 秒；Web 检查因无前端改动跳过。Payment plugin 双架构 Docker 构建由 CI 覆盖。main Run `47770508757` 和 tag Run `47770549398` 均成功，tag 轮复用了 main 验证过的同一提交镜像。
+- 镜像 digest：web `sha256:70c11654542b7e0e31db77d2a2a113a1685e87f09b7fbaa043e339a4130ae391`；backend `sha256:4e8807a3694cf03d5a7b55c62d5b45dafe500bdfc88427a25d6adf1bf6baefaf`；yingce-agent `sha256:fcfb0a00a5e67d0387b9633e8ea86a1a811cb11a79827933f489a5e6c2f1515e`。
+- Release：GitHub Release `v1.9.0.6` 已正式发布，四项附件齐全。`docker-compose.deploy.yml` SHA256 `fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 `f6c17e864e4383d550db7072f60ab57783285ea9ee15f34e9e757b2344aa8528`；arm64 `8684b9f0b7f9b69b1efc14fd53cd2f239a768dff90ad33a3c91ec69611848f54`；`SHA256SUMS` `cf025bfdc927e84aac644c14459ece4b98c3f4c2f5b6c9d0b4f8af0d0f953c37`。
+- 数据库与生产：本版只修复查询，无 Schema 变更。未执行后台更新、服务器操作或数据库迁移；生产状态本轮未重新核对，最近可查记录为 `v1.8.6` / Schema `105`。管理员需在后台手动检查更新。
 
 ## v1.9.0.4 正式 Release（2026-12-07）
 
