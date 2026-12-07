@@ -111,11 +111,14 @@ func (r *Repository) UserGroupUserCounts() (map[string]int64, error) {
 		AND payment_orders.membership_ends_at > ?
 		ORDER BY payment_orders.membership_starts_at DESC
 		LIMIT 1), NULLIF(users.user_group, ''), ?)`
-	query := `SELECT ` + effectiveGroup + ` AS user_group, COUNT(*) AS count
-		FROM users
-		GROUP BY ` + effectiveGroup
+	query := `SELECT effective_group AS user_group, COUNT(*) AS count
+		FROM (
+			SELECT ` + effectiveGroup + ` AS effective_group
+			FROM users
+		) AS users_with_effective_group
+		GROUP BY effective_group`
 	args := []any{model.TopupProductKindMembership, model.PaymentOrderCredited, now, now, model.DefaultUserGroupCode}
-	if err := r.db.Raw(query, append(args, args...)...).Scan(&rows).Error; err != nil {
+	if err := r.db.Raw(query, args...).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	result := make(map[string]int64, len(rows))
