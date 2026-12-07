@@ -2,24 +2,28 @@
 
 本文件记录跨会话的现状、决定与待办。新会话先读这里，再读 `AGENTS.md` §10 / §10.7。
 
-## 当前状态（2026-12-01）
+## 当前状态（2026-12-07）
 
 | 项 | 值 |
 | --- | --- |
 | 最近已验证生产版本 | **`v1.8.6`**，Schema **105**（2026-11-18 核对时官方素材账本 4/4、五服务 healthy）；本轮未读取线上状态 |
-| 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；发布工作树 `E:\zm-ai-canvas-release-v1.9.0-final` 位于分支 `codex/release-v1.9.0-final` |
-| 当前发布提交 | 标签 `v1.9.0.1` 为 `a1e2bf71`（智墨写作入口与游客功能列表修复）；生产是否已升级未核对 |
-| 上游 | `upstream/main=a2ecc6a0`，正式标签 `v1.9.0` 已发布；Schema 目标 `119` |
+| 仓库 | 根工作树 `E:\zm-ai-canvas` 保留用户改动；本轮发布副本 `E:\zm-ai-canvas-release-cut-2026-12-07` 已完成 `v1.9.0.4` 发版 |
+| 当前发布提交 | 标签 `v1.9.0.4` 为 `1bf4da2f`；正式 Release 已发布，生产是否已升级未核对 |
+| 上游 | `upstream/main=ff1211f7`；Schema 目标 `121`，独立 yingce 迁移 5 项 |
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
 
-## v1.9.0.4 上游同步候选（2026-12-07）
+## v1.9.0.4 正式 Release（2026-12-07）
 
 - 基线：`origin/main=ea7a3008`（v1.9.0.3）；合并范围为上游 `f16676c3..ff1211f7`，共 54 个提交。上游 SHA 的 Actions workflow runs `47709587402` 和 `47709776674` 均成功。
 - 合并候选在临时分支 `codex/sync-upstream-20261207` 和工作树 `E:\zm-ai-canvas-release-2026-12-07`。11 处冲突已解决，RunningHub 固定价与恢复、Agent drain、Host Updater 回滚/保留策略和镜像复用规则经差异核对后保留。
 - 上游新增会员、发现广场、短剧批产、手机布局和视频协议能力。Schema 从 119 升至 121，yingce 独立迁移由 4 项升至 5 项。升级前备份和回退使用匹配版本数据库及后端数据目录。
-- 验证：`scripts/verify-linux.ps1` **14 项通过、0 失败**（最近一轮 441.4 秒，并行 4），包含 Web E2E、前端测试与 typecheck、lint/format、后端分片、Agent 检查和 gofmt。Payment plugin 双架构 Docker 制品未在本地覆盖，由 CI 验证。
-- 尚未完成：推送 `origin/main`、影策 CI、正式版本 dry-run 和 Release。生产未操作。
+- 发布：合并提交 `851d2251967473983aee24638b87eb50e0a220ea` 已推送到 `origin/main`；发布提交和 tag `v1.9.0.4` 为 `1bf4da2f8985afbbb71528a8fe3cb362ba1ba7de`。main Run `47725830057` 和 tag Run `47725834782` 均成功，tag 轮复用已验证的 main 镜像，未重建三张镜像。Release `https://github.com/anlongvip/zm-ai-canvas/releases/tag/v1.9.0.4` 已正式发布，tag 流水线从启动到发布约 10 分 20 秒。
+- 验证：`scripts/verify-linux.ps1` **14 项通过、0 失败**（455.6 秒，并行 4），Web E2E、前端测试、类型检查、lint/format、后端分片、Agent 检查和 gofmt 均通过。Payment plugin 双架构 Docker 步骤在本次 CI 中按配置跳过，GitHub 的制品归档检查成功。
+- Schema：主 Schema `119 → 121`，独立 yingce 迁移从 4 项升至 5 项。生产尚未迁移。
+- 三张 GHCR 镜像 tag `1.9.0.4` 的 manifest digest：web `sha256:eeb1321cda0c3f34d4b540e774b3a17ace23bfe55583dcc344f4da66fcbe2107`；backend `sha256:91d606ffa911c77daed79b96bf9f6c4b008b606987f576eef5c229bade0b9b8f`；yingce-agent `sha256:95958393e954e351b718997bf643d169eb56f38ef7d3f47e3b7ad5021e1bec4b`。已从 GHCR Registry 读取并核对版本 tag。
+- Release 附件：`docker-compose.deploy.yml` 5,847 B，SHA256 `fbe9892bc9388bc8daedb126605d142611215393ae70baf556138eca7a2ac19f`；Host Updater amd64 6,906,040 B，SHA256 `2ec9e2c26951057db21e293c9425cb2d1a450fd9ff43bce8c3a6e92da5d58ff1`；arm64 6,422,712 B，SHA256 `c990393dd1336ac4be75eb1ba338aafdf318e7498b61b75acb12eedf12780db6`；`SHA256SUMS` 212 B，SHA256 `66fb3ac71d56fed9af52dcaf41145315c22180f10b9327122780bb8e8c62b548`。下载附件已逐项核对 Release API 摘要，两个 updater 的实际哈希与 `SHA256SUMS` 一致。证据副本保存在 `.local/cache/release-v1.9.0.4/`。
+- 生产动作：未执行后台更新、服务器配置、Docker/systemd 操作或数据库迁移。最近有记录的生产状态为 `v1.8.6` / Schema `105`（2026-11-18），本轮未重新核对。管理员可在后台手动检查更新，升级后核对版本 `v1.9.0.4`、Schema `121`、五服务健康、三镜像 digest 及历史任务和视频访问。
 
 ## v1.9.0 同步与发版准备（2026-11-30）
 
