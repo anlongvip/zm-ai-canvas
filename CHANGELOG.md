@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v1.9.0.6
+- 本版本无数据库 Schema 变化，按 Host Updater 标准流程更新。
+- 修复（repository）：用户分组统计 - 修复 PostgreSQL 聚合查询
+
+
 ## v1.9.0.5
 - 修复（membership）：会员中心 - 修复分组联动并展示日卡折扣
 
