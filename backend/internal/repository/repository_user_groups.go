@@ -96,18 +96,31 @@ func (r *Repository) DeleteUserGroup(id string, code string) error {
 	})
 }
 
-// UserGroupUserCounts 返回每个分组编码的用户数；空编码原样返回，由调用方归入默认分组。
+// UserGroupUserCounts 按用户当前生效分组统计人数，空基础分组归入默认分组。
 func (r *Repository) UserGroupUserCounts() (map[string]int64, error) {
 	var rows []struct {
 		UserGroup string
 		Count     int64
 	}
-	if err := r.db.Model(&model.User{}).Select("user_group, count(*) as count").Group("user_group").Scan(&rows).Error; err != nil {
+	now := time.Now().UTC()
+	effectiveGroup := `COALESCE((SELECT membership_group FROM payment_orders
+		WHERE payment_orders.user_id = users.id
+		AND payment_orders.product_kind = ?
+		AND payment_orders.status = ?
+		AND payment_orders.membership_starts_at <= ?
+		AND payment_orders.membership_ends_at > ?
+		ORDER BY payment_orders.membership_starts_at DESC
+		LIMIT 1), NULLIF(users.user_group, ''), ?)`
+	query := `SELECT ` + effectiveGroup + ` AS user_group, COUNT(*) AS count
+		FROM users
+		GROUP BY ` + effectiveGroup
+	args := []any{model.TopupProductKindMembership, model.PaymentOrderCredited, now, now, model.DefaultUserGroupCode}
+	if err := r.db.Raw(query, append(args, args...)...).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	result := make(map[string]int64, len(rows))
 	for _, row := range rows {
-		result[row.UserGroup] += row.Count
+		result[row.UserGroup] = row.Count
 	}
 	return result, nil
 }

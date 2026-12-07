@@ -57,8 +57,17 @@ func (s *Service) AdminUsers(actor *model.User, query AdminListQuery) (*AdminUse
 		return nil, err
 	}
 	userIDs := make([]string, 0, len(users))
+	activeMembershipUserIDs := make([]string, 0, len(users))
+	now := time.Now()
 	for _, user := range users {
 		userIDs = append(userIDs, user.ID)
+		if user.MembershipUntil != nil && now.Before(*user.MembershipUntil) {
+			activeMembershipUserIDs = append(activeMembershipUserIDs, user.ID)
+		}
+	}
+	activeMemberships, err := s.repo.ActiveMembershipPeriods(activeMembershipUserIDs, now)
+	if err != nil {
+		return nil, err
 	}
 	accounts, err := s.repo.CreditAccounts(userIDs)
 	if err != nil {
@@ -76,8 +85,20 @@ func (s *Service) AdminUsers(actor *model.User, query AdminListQuery) (*AdminUse
 	for _, user := range users {
 		account := accountByUserID[user.ID]
 		total := totals[user.ID]
+		groupCode := user.UserGroup
+		var membershipEndsAt *time.Time
+		if user.MembershipUntil != nil && now.Before(*user.MembershipUntil) {
+			period := activeMemberships[user.ID]
+			groupCode = period.MembershipGroup
+			membershipEndsAt = period.MembershipEndsAt
+		}
+		group, err := s.resolvedUserGroup(groupCode)
+		if err != nil {
+			return nil, err
+		}
 		result = append(result, AdminUser{
 			User:                       user,
+			EffectiveUserGroup:         PublicUserGroup{Code: group.Code, Name: group.Name, BadgeLabel: group.BadgeLabel, BadgeStyle: group.BadgeStyle, RatioBasisPoints: group.RatioBasisPoints, MembershipEndsAt: membershipEndsAt},
 			AvailableMicrocredits:      account.AvailableMicrocredits,
 			ReservedMicrocredits:       account.ReservedMicrocredits,
 			ImageAvailableMicrocredits: account.ImageAvailableMicrocredits,

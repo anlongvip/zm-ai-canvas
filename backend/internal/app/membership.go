@@ -14,7 +14,7 @@ var membershipCards = map[string]struct {
 	name string
 	days int
 }{
-	"week": {"周卡", 7}, "month": {"月卡", 30}, "quarter": {"季卡", 90}, "year": {"年卡", 365},
+	"day": {"日卡", 1}, "week": {"周卡", 7}, "month": {"月卡", 30}, "quarter": {"季卡", 90}, "year": {"年卡", 365},
 }
 
 type MembershipStatus struct {

@@ -52,11 +52,12 @@ const (
 // select a product ID and can never submit their own payable amount or credits.
 type TopupProduct struct {
 	MembershipTerms
-	ID          string           `json:"id" gorm:"primaryKey;size:36"`
-	Name        string           `json:"name" gorm:"size:120"`
-	Description string           `json:"description,omitempty" gorm:"size:500"`
-	Kind        TopupProductKind `json:"kind" gorm:"size:24;not null;default:credits;index"`
-	AmountFen   int64            `json:"amountFen" gorm:"index"`
+	MembershipDiscountBasisPoints int64            `json:"membershipDiscountBasisPoints,omitempty" gorm:"-"`
+	ID                            string           `json:"id" gorm:"primaryKey;size:36"`
+	Name                          string           `json:"name" gorm:"size:120"`
+	Description                   string           `json:"description,omitempty" gorm:"size:500"`
+	Kind                          TopupProductKind `json:"kind" gorm:"size:24;not null;default:credits;index"`
+	AmountFen                     int64            `json:"amountFen" gorm:"index"`
 	// Currency 是售价货币；AmountFen 统一表示该货币的最小单位（分 / 美分）。
 	// 列默认值保持 CNY：Schema 75 用它把升级前的旧商品归为人民币。新建商品总是显式写入货币
 	// （为空时取后台默认充值货币，默认 USD），不依赖列默认值。

@@ -47,6 +47,19 @@ func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error)
 	if err != nil {
 		return nil, err
 	}
+	groups, err := s.repo.UserGroups()
+	if err != nil {
+		return nil, err
+	}
+	discountsByCode := make(map[string]int64, len(groups))
+	for _, group := range groups {
+		discountsByCode[group.Code] = group.RatioBasisPoints
+	}
+	for index := range visible {
+		if visible[index].Kind == model.TopupProductKindMembership {
+			visible[index].MembershipDiscountBasisPoints = discountsByCode[visible[index].MembershipGroup]
+		}
+	}
 	sortTopupProductsByCurrency(visible, settings.DefaultCurrency)
 	return decorateTopupProducts(visible, time.Now()), nil
 }

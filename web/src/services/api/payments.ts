@@ -31,6 +31,7 @@ export type TopupProductKind = "credits" | "storage" | "membership";
 export type TopupProduct = {
     membershipGroup?: string;
     membershipDays?: number;
+    membershipDiscountBasisPoints?: number;
     id: string;
     name: string;
     description?: string;

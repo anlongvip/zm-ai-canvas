@@ -36,6 +36,7 @@ const product = {
     kind: "membership",
     membershipDays: 30,
     membershipGroup: "vip",
+    membershipDiscountBasisPoints: 9_500,
     amountFen: 1990,
     currency: "CNY",
     creditsMicrocredits: 500_000_000,
@@ -49,6 +50,15 @@ const product = {
     updatedBy: "admin",
     createdAt,
     updatedAt: createdAt,
+} as const;
+const dayProduct = {
+    ...product,
+    id: "membership-day",
+    name: "日卡",
+    membershipDays: 1,
+    amountFen: 990,
+    creditsMicrocredits: 11_000_000,
+    sortOrder: 1,
 } as const;
 
 test("membership admin can save a single card and switch off sales independently", async () => {
@@ -75,7 +85,7 @@ test("membership admin can save a single card and switch off sales independently
             root.render(
                 <QueryClientProvider client={queryClient}>
                     <App>
-                        <MembershipCardsPanel products={[product]} defaultCurrency="CNY" loading={false} reload={async () => {}} />
+                        <MembershipCardsPanel products={[dayProduct, product]} defaultCurrency="CNY" loading={false} reload={async () => {}} />
                     </App>
                 </QueryClientProvider>,
             ),
@@ -83,12 +93,18 @@ test("membership admin can save a single card and switch off sales independently
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 20));
         });
-        expect(host.querySelectorAll("form")).toHaveLength(4);
+        expect(host.querySelectorAll("form")).toHaveLength(5);
+        expect(host.textContent).toContain("日卡 · 1 天");
         await clickButton("保存月卡");
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 20));
         });
         expect(writes).toEqual([{ url: "/admin/payments/membership/cards/month", body: { enabled: true, amountFen: 1990, currency: "CNY", membershipGroup: "vip", creditsMicrocredits: 500_000_000 } }]);
+        await clickButton("保存日卡");
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        expect(writes.at(-1)).toEqual({ url: "/admin/payments/membership/cards/day", body: { enabled: true, amountFen: 990, currency: "CNY", membershipGroup: "vip", creditsMicrocredits: 11_000_000 } });
         const toggle = host.querySelector<HTMLButtonElement>('button[role="switch"]')!;
         await act(async () => toggle.click());
         expect(writes.at(-1)).toMatchObject({ url: "/admin/payments/membership/sales", body: { enabled: false } });
@@ -187,6 +203,7 @@ test("wallet shows the queued switch and sends the displayed membership offer to
         expect(document.querySelector(".wallet-membership-card")).toBe(week);
         expect(month.textContent).toContain("赠 500 积分");
         expect(month.textContent).toContain("¥19.90");
+        expect(month.textContent).toContain("基础折扣 9.5 折");
         expect(week.textContent).not.toContain("赠");
         await act(async () => week.click());
         expect(week.getAttribute("aria-pressed")).toBe("true");

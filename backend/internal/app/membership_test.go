@@ -32,7 +32,7 @@ func TestMembershipPaidLifecycle(t *testing.T) {
 	if err := s.SaveMembershipCard(user, "month", in); err == nil {
 		t.Fatal("non-admin changed card")
 	}
-	for _, term := range []string{"week", "month", "quarter", "year"} {
+	for _, term := range []string{"day", "week", "month", "quarter", "year"} {
 		if err := s.SaveMembershipCard(admin, term, in); err != nil {
 			t.Fatal(err)
 		}
@@ -45,8 +45,11 @@ func TestMembershipPaidLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	cards, err := s.TopupProducts(user)
-	if err != nil || len(cards) != 4 {
+	if err != nil || len(cards) != 5 {
 		t.Fatalf("available cards: %v %v", cards, err)
+	}
+	if cards[0].ID != "membership-day" || cards[0].MembershipDays != 1 || cards[0].MembershipDiscountBasisPoints != 8_000 {
+		t.Fatalf("day card or discount missing: %+v", cards[0])
 	}
 
 	// 使用真实易支付适配器生成收银台并查单，隔离的本地网关返回支付凭据。
@@ -99,6 +102,18 @@ func TestMembershipPaidLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	first = pay(first)
+	groupCounts, err := s.repo.UserGroupUserCounts()
+	if err != nil || groupCounts["vip"] != 1 || groupCounts[model.DefaultUserGroupCode] != 0 {
+		t.Fatalf("active membership user count: %v %v", groupCounts, err)
+	}
+	filteredUsers, filteredCount, err := s.repo.AdminUsers("", "", "", "vip", 20, 0)
+	if err != nil || filteredCount != 1 || len(filteredUsers) != 1 || filteredUsers[0].ID != user.ID {
+		t.Fatalf("active membership group filter: %+v %d %v", filteredUsers, filteredCount, err)
+	}
+	adminPage, err := s.AdminUsers(admin, AdminListQuery{Group: "vip"})
+	if err != nil || adminPage.Total != 1 || len(adminPage.Users) != 1 || adminPage.Users[0].EffectiveUserGroup.Code != "vip" || adminPage.Users[0].EffectiveUserGroup.MembershipEndsAt == nil {
+		t.Fatalf("admin current group response: %+v %v", adminPage, err)
+	}
 	renew, err := buy("month")
 	if err != nil {
 		t.Fatal(err)

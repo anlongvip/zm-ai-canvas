@@ -84,6 +84,11 @@ function ProductCard({ product, selected, onSelect }: { product: TopupProduct; s
 
 function MembershipCard({ product, selected, onSelect }: { product: TopupProduct; selected: boolean; onSelect: () => void }) {
     const { t } = useTranslation();
+    const multiplier = product.membershipDiscountBasisPoints ?? 0;
+    const discountRate =
+        multiplier < 10_000
+            ? t("membership.discountRate", { rate: (multiplier / 1_000).toLocaleString(currentLocale(), { maximumFractionDigits: 2 }) })
+            : t("membership.discountMultiplier", { rate: (multiplier / 10_000).toLocaleString(currentLocale(), { maximumFractionDigits: 2 }) });
     return (
         <button type="button" className="wallet-membership-card" data-plan={product.id} aria-pressed={selected} disabled={!product.canPurchase} onClick={onSelect}>
             <span className="wallet-membership-heading">
@@ -104,6 +109,7 @@ function MembershipCard({ product, selected, onSelect }: { product: TopupProduct
                     <ShieldCheck aria-hidden="true" />
                     {t("membership.access", { group: product.membershipGroup })}
                 </span>
+                {multiplier > 0 ? <span>{discountRate}</span> : null}
                 {product.creditsMicrocredits > 0 && (
                     <span>
                         <Gift aria-hidden="true" />

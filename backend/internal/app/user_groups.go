@@ -440,9 +440,6 @@ func (s *Service) AdminUserGroups(actor *model.User) ([]UserGroupView, error) {
 			return nil, decodeErr
 		}
 		count := counts[group.Code]
-		if group.Code == model.DefaultUserGroupCode {
-			count += counts[""]
-		}
 		channelIDs := channelsByGroup[group.ID]
 		if channelIDs == nil {
 			channelIDs = []string{}

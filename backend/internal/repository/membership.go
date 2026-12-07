@@ -42,6 +42,29 @@ func (r *Repository) ActiveMembershipPeriod(userID string, now time.Time) (*mode
 	return &result, err
 }
 
+func (r *Repository) ActiveMembershipPeriods(userIDs []string, now time.Time) (map[string]model.PaymentOrder, error) {
+	result := make(map[string]model.PaymentOrder, len(userIDs))
+	if len(userIDs) == 0 {
+		return result, nil
+	}
+	var periods []model.PaymentOrder
+	if err := r.db.Select("user_id, membership_group, membership_ends_at").
+		Where("user_id IN ? AND product_kind = ? AND status = ? AND membership_starts_at <= ? AND membership_ends_at > ?",
+			userIDs, model.TopupProductKindMembership, model.PaymentOrderCredited, now.UTC(), now.UTC()).
+		Order("membership_starts_at DESC").Find(&periods).Error; err != nil {
+		return nil, err
+	}
+	for _, period := range periods {
+		if _, exists := result[period.UserID]; !exists {
+			result[period.UserID] = period
+		}
+	}
+	if len(result) != len(userIDs) {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return result, nil
+}
+
 // 以账号行串行化来自不同订单的发放。每张卡独占一段 [start,end)，按实际到账顺序衔接。
 func grantMembership(tx *gorm.DB, order *model.PaymentOrder, now time.Time) error {
 	if order.MembershipGroup == "" || order.MembershipDays <= 0 || order.MembershipDays > 365 || order.CreditsMicrocredits < 0 {

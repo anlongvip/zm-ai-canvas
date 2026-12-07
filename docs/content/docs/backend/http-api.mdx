@@ -692,7 +692,7 @@ Token 报价的 `estimated` 为 `true`，`quantity` 是预留 Token 数。`inten
 | --- | --- |
 | `GET /payments/membership` | 返回当前账号的 `salesEnabled`、`baseGroup` 和按起点排序的当前及后续 `periods[]`，每项含商品名、分组、起止时间。 |
 | `PUT /admin/payments/membership/sales` | 管理员提交 `{ enabled: boolean }` 切换销售。停止新建订单，继续履约已创建订单。 |
-| `PUT /admin/payments/membership/cards/{term}` | 管理员配置 `week/month/quarter/year` 四个商品；提交 `amountFen`、`currency`、`membershipGroup`、`creditsMicrocredits` 和 `enabled`。通过原管理端商品列表读取。 |
+| `PUT /admin/payments/membership/cards/{term}` | 管理员配置 `day/week/month/quarter/year` 五个商品；提交 `amountFen`、`currency`、`membershipGroup`、`creditsMicrocredits` 和 `enabled`。通过原管理端商品列表读取。 |
 | `POST /payments/orders` | 选中会员卡时额外提交所见商品的 `updatedAt` 原字符串作为 `membershipVersion`；商品变更后须重新查看。实收、天数、分组、赠分取服务端快照。积分功能关闭时只允许零赠分会员卡。 |
 
 已到账会员订单返回 `membershipStartsAt` 与 `membershipEndsAt`。会话的 `userGroup` 为生效组，会员期间另带 `membershipEndsAt`（当前时段终点）。换卡与续费产生独立时段；已有账单沿用自己的价格快照。
@@ -788,7 +788,7 @@ Token 报价的 `estimated` 为 `true`，`quantity` 是预留 Token 数。`inten
 
 服务端生成的视频入库时用 ffprobe 读取宽高（按显示旋转换算）与时长；视频素材 `data.width/height` 为 0 表示尺寸未知，不再写成 1。短剧投送画布登记的素材（`drama-<resourceId>`）在 `metadata` 写入 `projectIds`、`projectName`，并建立 `project_asset_links`；重复登记时为旧素材补齐归属、链接与真实尺寸。
 
-`GET /admin/users` 的每个用户额外返回 `rechargedMicrocredits`（已到账支付订单的到账积分合计）和 `consumedMicrocredits`（已结算计费订单的实收合计），按当前页用户批量汇总。
+`GET /admin/users` 的每个用户额外返回 `effectiveUserGroup`（当前生效分组及会员时段终点）、`rechargedMicrocredits`（已到账支付订单的到账积分合计）和 `consumedMicrocredits`（已结算计费订单的实收合计），按当前页用户批量汇总。分组筛选按当前生效分组匹配，会员期间的分组人数也按此口径统计。
 
 渠道模型运营接口（均要求管理员）：
 

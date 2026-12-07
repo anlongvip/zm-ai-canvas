@@ -13,7 +13,7 @@ export type UserColumnKey = "user" | "email" | "credits" | "recharged" | "consum
 
 export const userColumnOptions: Array<{ key: UserColumnKey; label: string; locked?: boolean }> = [
     { key: "user", label: "用户", locked: true },
-    { key: "group", label: "基础分组" },
+    { key: "group", label: "当前分组" },
     { key: "role", label: "角色" },
     { key: "status", label: "状态" },
     { key: "credits", label: "可用积分" },
@@ -65,17 +65,23 @@ export function createUserColumns({
         },
         {
             key: "group",
-            title: "基础分组",
+            title: "当前分组",
             dataIndex: "userGroup",
-            width: 120,
+            width: 160,
             render: (_, user) => {
-                const code = userGroupCode(user.userGroup);
+                const baseCode = userGroupCode(user.userGroup);
+                const code = user.effectiveUserGroup?.code || baseCode;
                 const group = groups.find((item) => item.code === code);
+                const baseGroup = groups.find((item) => item.code === baseCode);
+                const hasMembershipGroup = Boolean(user.effectiveUserGroup?.membershipEndsAt && code !== baseCode);
                 return (
-                    <AdminFieldTag>
-                        {group?.name || code}
-                        {group ? <UserGroupBadge group={group} compact /> : null}
-                    </AdminFieldTag>
+                    <div className="space-y-1">
+                        <AdminFieldTag>
+                            {group?.name || code}
+                            {group ? <UserGroupBadge group={group} compact /> : null}
+                        </AdminFieldTag>
+                        {hasMembershipGroup ? <div className="text-xs text-foreground/50">基础分组：{baseGroup?.name || baseCode}</div> : null}
+                    </div>
                 );
             },
         },

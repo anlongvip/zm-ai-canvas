@@ -44,6 +44,7 @@ export type LocalUser = {
 };
 
 export type AdminUser = LocalUser & {
+    effectiveUserGroup?: PublicUserGroup;
     availableMicrocredits: number;
     reservedMicrocredits: number;
     imageAvailableMicrocredits?: number;

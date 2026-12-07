@@ -79,10 +79,17 @@ func (r *Repository) AdminUsers(keyword string, role model.UserRole, status mode
 	var users []model.User
 	var total int64
 	query := r.db.Model(&model.User{})
-	if value := strings.TrimSpace(group); value == model.DefaultUserGroupCode {
-		query = query.Where("user_group = ? OR user_group = ''", value)
-	} else if value != "" {
-		query = query.Where("user_group = ?", value)
+	if value := strings.TrimSpace(group); value != "" {
+		now := time.Now().UTC()
+		effectiveGroup := `COALESCE((SELECT membership_group FROM payment_orders
+			WHERE payment_orders.user_id = users.id
+			AND payment_orders.product_kind = ?
+			AND payment_orders.status = ?
+			AND payment_orders.membership_starts_at <= ?
+			AND payment_orders.membership_ends_at > ?
+			ORDER BY payment_orders.membership_starts_at DESC
+			LIMIT 1), NULLIF(users.user_group, ''), ?)`
+		query = query.Where(effectiveGroup+" = ?", model.TopupProductKindMembership, model.PaymentOrderCredited, now, now, model.DefaultUserGroupCode, value)
 	}
 	if value := strings.TrimSpace(keyword); value != "" {
 		pattern := "%" + strings.ToLower(value) + "%"

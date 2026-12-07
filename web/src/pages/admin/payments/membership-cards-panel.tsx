@@ -25,7 +25,7 @@ function CardForm({ term, product, groups, defaultCurrency, reload }: { term: Me
     return (
         <section className="border-b py-3">
             <h3>
-                {membershipTerms[term]} · {{ week: 7, month: 30, quarter: 90, year: 365 }[term]} 天
+                {membershipTerms[term]} · {{ day: 1, week: 7, month: 30, quarter: 90, year: 365 }[term]} 天
             </h3>
             <Form
                 name={`membership-${term}`}
