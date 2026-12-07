@@ -13,6 +13,14 @@
 | 生产域名 | `https://ai.zhimomedia.com`（宝塔反代 → 127.0.0.1:3000），`zhimo.pro` 301 跳转 |
 | 服务器 | 香港 Debian 12，Compose **v2.40.3**（低于 2.30 会导致后台更新在备份步骤失败）；用户 2026-11-17 确认配置足够承载 v1.8.6 新增资源上限 |
 
+## v1.9.0.4 上游同步候选（2026-12-07）
+
+- 基线：`origin/main=ea7a3008`（v1.9.0.3）；合并范围为上游 `f16676c3..ff1211f7`，共 54 个提交。上游 SHA 的 Actions workflow runs `47709587402` 和 `47709776674` 均成功。
+- 合并候选在临时分支 `codex/sync-upstream-20261207` 和工作树 `E:\zm-ai-canvas-release-2026-12-07`。11 处冲突已解决，RunningHub 固定价与恢复、Agent drain、Host Updater 回滚/保留策略和镜像复用规则经差异核对后保留。
+- 上游新增会员、发现广场、短剧批产、手机布局和视频协议能力。Schema 从 119 升至 121，yingce 独立迁移由 4 项升至 5 项。升级前备份和回退使用匹配版本数据库及后端数据目录。
+- 验证：`scripts/verify-linux.ps1` **14 项通过、0 失败**（最近一轮 441.4 秒，并行 4），包含 Web E2E、前端测试与 typecheck、lint/format、后端分片、Agent 检查和 gofmt。Payment plugin 双架构 Docker 制品未在本地覆盖，由 CI 验证。
+- 尚未完成：推送 `origin/main`、影策 CI、正式版本 dry-run 和 Release。生产未操作。
+
 ## v1.9.0 同步与发版准备（2026-11-30）
 
 - 上游范围：共同基线 `7da665512f30efeb46fa6f9703aa6472dedadcf1`，合并至 `a2ecc6a083431886a9b78b5d78dce047fd7c6cc2`，共 87 个上游提交；远端正式标签为 `v1.9.0`。

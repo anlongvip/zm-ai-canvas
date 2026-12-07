@@ -44,6 +44,16 @@ PR 通过和合入不等于生产已更新。发布使用自己仓库构建的�
 
 本轮同步以 `origin/main` 的 `v1.8.4.1`（`795ba1bb`）为基线，合并作者 `c8d274f4..ac5e01ca`（作者 v1.8.5）共 16 个提交、199 个文件，Schema 由 98 升至 100。合并冲突 2 处（`CHANGELOG.md`、`scripts/verify-before-push.mjs`）：后者取上游新增的 `backend:pi-runtime`（`node --test`）并保留二开「只对改动 `.go` 文件 gofmt」以避开 Windows CRLF 误报。本轮上游未改动 `finance|billing|refund|payment|hostupdate` 文件，二开计费规则路径不变。发布前注意：`git fetch upstream --tags` 会把作者 tag `v1.8.4` / `v1.8.5` 拉进本地且指向作者提交，打自己的 tag 前必须删除，否则 `cut-release.mjs` 的 `lastTag()` 会误取作者 tag。另：验证环境共用 `/opt/canvas-ci/repo/web/node_modules`，上游新增前端依赖后需把最新 `package.json`/`bun.lock` 覆盖过去并 `bun install`，否则测试会报缺包（本轮 `papaparse`）。
 
+## v1.9.0.4 上游同步候选
+
+- 同步基线：影策 `origin/main=ea7a3008c435ddf617a1199d101142a947cba73e`（v1.9.0.3）；旧上游 SHA `f16676c300416aa296594f0f5bc4e6d41f85a171`，新上游 SHA `ff1211f762c9922e5b7ea89e7da69243be1e4c11`，上游新增 54 个提交。
+- 上游健康闸门：新 SHA 的 `Publish container images` workflow runs `47709587402` 与 `47709776674` 均成功。这里只确认上游该 SHA 的 Actions 结果；影策合并提交和后续 Release 尚未验证。
+- 合并候选：分支 `codex/sync-upstream-20261207`，临时工作树 `E:\zm-ai-canvas-release-2026-12-07`。合并解决 11 处冲突，包含版本号、功能开放设置、模型价格目录、OpenAPI、Agent 行为合同、首页恢复、短剧接口和待测记录；冲突标记已清理。
+- 二开保护：RunningHub 固定价、价格档与退款恢复，Agent drain，Host Updater 回滚和备份保留、origin 镜像来源与 main 镜像复用逻辑均已逐项比对，合并结果与 `origin/main` 中对应保护实现一致。商品视频登记的本地提交仍留在根目录 WIP 线上，不属于本次 `origin/main` 发布基线。
+- 数据库：上游 Schema `119 → 121`，新增短剧批产流水线（120）和发现画布（121）；独立 yingce 迁移账本增加会员卡迁移第 5 项。升级前需备份数据库与后端数据目录，并核对匹配版本的回退条件。
+- 验证结果：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-linux.ps1` 共 14 项通过、0 失败，最近一轮用时 441.4 秒（并行 4）。Web E2E、前端测试、类型检查、lint、格式检查、后端分片、Agent 检查和 gofmt 均通过。本地未覆盖 Payment plugin 双架构 Docker 制品，由影策 CI 检查。
+- 后续状态：影策分支尚未推送；影策 CI、cut-release dry-run、标签、Release 附件及生产更新均未验证或执行。
+
 ## v1.9.0 同步记录
 
 本轮从二开 `origin/main=595f525b190ab2fef873042415411d6bc2046f8a` 创建发布工作树，合并作者主线 `7da665512f30efeb46fa6f9703aa6472dedadcf1..a2ecc6a083431886a9b78b5d78dce047fd7c6cc2`。上游范围为 87 个提交，正式标签为 `upstream/v1.9.0`；合并提交为 `088c03c318f9fe35ccfb09577bd6c8fa8de58abf`。RunningHub 算力档位保留在发布分支提交 `1b98a6e72bb1f358695bcd75625aaa3765baa6f1`，源提交为 `1c378175b99404625ad40521b5b1fd241e9544fa`。

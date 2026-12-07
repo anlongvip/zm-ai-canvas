@@ -40,7 +40,9 @@ export function VideoSettingsPanel(props: VideoSettingsPanelProps) {
 
 function VideoSettingsControls({ config, operation, onConfigChange, theme, showTitle = true, className = "w-[292px] space-y-3" }: VideoSettingsPanelProps) {
     const modelProfile = modelCapabilityConfigFor(config, config.model).video!;
-    const profile = operation ? videoProfileForOperation(modelProfile, operation) : modelProfile;
+    const operationProfile = operation ? videoProfileForOperation(modelProfile, operation) : modelProfile;
+    const draft = config.videoDraftMode ? operationProfile.draft : undefined;
+    const profile = draft ? { ...operationProfile, resolutions: [draft.resolution], defaultResolution: draft.resolution } : operationProfile;
     const priceTiers = modelPriceTiers(config);
     const requestConfig = resolveModelRequestConfig(config, config.model);
     if (requestConfig.interfaceType === "volcengine-jimeng-video") {
