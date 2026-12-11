@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v1.9.0.7
+- 修复（web）：国际化按需加载 - 在应用入口等待语言包以保持 welcome 启动契约
+- 优化（platform）：全栈性能与工程治理 - 优化并发锁与连接池、前端首屏减重、抽离计费守卫并精简 AGENTS.md
+
+
 ## v1.9.0.6
 - 本版本无数据库 Schema 变化，按 Host Updater 标准流程更新。
 - 修复（repository）：用户分组统计 - 修复 PostgreSQL 聚合查询
