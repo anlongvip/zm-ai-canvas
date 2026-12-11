@@ -34,7 +34,7 @@ git merge --no-edit upstream/main
 bun scripts/verify-before-push.mjs --jobs 4
 ```
 
-Windows 本机使用 [Linux 验证环境](plans/local-ci-environment.md) 的 `.local/verify-linux.ps1` 入口，避免换行和路径差异。该环境具备 PostgreSQL、Redis、Pi Agent 和 Chrome；不得通过跳过失败项换取推送。
+Windows 本机使用 [Linux 验证环境](plans/local-ci-environment.md) 的 `scripts/verify-linux.ps1` 入口，避免换行和路径差异。该环境具备 PostgreSQL、Redis、Pi Agent 和 Chrome；不得通过跳过失败项换取推送。
 
 检查通过后推送集成分支，向自己的 `origin/main` 创建 PR，确认 GitHub Actions 针对最终提交 SHA 全部通过，包括本地未覆盖的支付插件双架构构建。旧提交的通过结果不能证明新提交可发布。
 

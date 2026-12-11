@@ -18,6 +18,7 @@ import { useGlobalAgentStore } from "@/stores/use-global-agent-store";
 import { initializeRemoteUserDataSession, installRemoteUserDataAutoSync, resetRemoteUserDataSync, withRemoteUserDataSyncExclusive } from "@/services/user-data-sync";
 import { clearResourceAccessCache } from "@/services/api/resources";
 import { clearResourceBlobCache } from "@/services/resource-blob-cache";
+import { clearCanvasColorGradeCache } from "@/lib/canvas/canvas-color-grade";
 import { withGenerationConsumersPaused } from "@/services/generation-consumer-lifecycle";
 import { recordDiagnosticEvent } from "@/services/diagnostics/client-diagnostics";
 import { useModelCatalogStore } from "@/stores/use-model-catalog-store";
@@ -31,6 +32,7 @@ export async function switchUserStorageScope(userId?: string | null, expectedSes
             resetRemoteUserDataSync();
             clearResourceAccessCache();
             clearResourceBlobCache();
+            clearCanvasColorGradeCache();
             setActiveUserScope(userId, expectedSession);
             return true;
         });
@@ -55,6 +57,7 @@ export function suspendUserSession() {
     resetRemoteUserDataSync();
     clearResourceAccessCache();
     clearResourceBlobCache();
+    clearCanvasColorGradeCache();
 }
 
 export async function applyUserSession(payload: AuthSessionPayload, expectedSession: UserSessionSnapshot = captureUserSession(true)) {
@@ -367,8 +370,4 @@ function booleanOption(option: OptionConstraint | undefined, fallback: unknown) 
     return { supported, default: supported && String(fallback) === "true" };
 }
 
-export async function refreshFeatureAvailability() {
-    const payload = await getFeatureAvailability();
-    useUserStore.getState().setFeatures(payload.features);
-    return payload.features;
-}
+export { refreshFeatureAvailability } from "./feature-availability";

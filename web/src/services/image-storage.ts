@@ -2,6 +2,7 @@ import localforage from "localforage";
 
 import { nanoid } from "nanoid";
 import { readImageMeta } from "@/lib/image-utils";
+import { fetchCheckedBlob } from "@/lib/fetch-blob";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { getResourceAccess, importResourceFromUrl, isResourceUrl, resolveResourceAccessURL, resourceFileUrl, resourceIdFromStorageKey, resourceStorageKey, ResourceUploadError, uploadResourceFile } from "@/services/api/resources";
 import { getCachedResourceBlob, primeResourceBlobCache } from "@/services/resource-blob-cache";
@@ -47,7 +48,7 @@ export async function uploadImage(input: string | Blob, onProgress?: (uploadedBy
             // Keep the browser-side path as a fallback for CORS-enabled HTTPS images.
         }
     }
-    const blob = typeof input === "string" ? await (await fetch(input)).blob() : input;
+    const blob = typeof input === "string" ? await fetchCheckedBlob(input) : input;
     assertLocalMediaSession(session);
     const previewUrl = URL.createObjectURL(blob);
     let retained = false;
@@ -123,8 +124,8 @@ export async function imageToDataUrl(image: { url?: string; dataUrl?: string; st
     const url = image.dataUrl || (await resolveImageUrl(image.storageKey, image.url || ""));
     if (!url) return url;
     if (url.startsWith("data:image/")) return url;
-    if (url.startsWith("data:")) return blobToDataUrl(await normalizeImageBlob(await (await fetch(url)).blob(), image.name));
-    const blob = await (await fetch(url, { credentials: isResourceUrl(url) ? "include" : "same-origin" })).blob();
+    if (url.startsWith("data:")) return blobToDataUrl(await normalizeImageBlob(await fetchCheckedBlob(url), image.name));
+    const blob = await fetchCheckedBlob(url, { credentials: isResourceUrl(url) ? "include" : "same-origin" });
     return blobToDataUrl(await normalizeImageBlob(blob, image.name || url));
 }
 

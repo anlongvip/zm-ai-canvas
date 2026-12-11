@@ -175,7 +175,7 @@ func OutboundHTTPClientWithProxy(timeout time.Duration, proxyURL string) *http.C
 	if proxyURL == "" {
 		return OutboundHTTPClient(timeout)
 	}
-	transport := newOutboundTransportWithProxy(proxyURL)
+	transport := getOrCreateOutboundTransportWithProxy(proxyURL)
 	if transport == nil {
 		return &http.Client{Transport: rejectingTransport{err: errors.New("渠道代理地址无效")}, Timeout: timeout}
 	}

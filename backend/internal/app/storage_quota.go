@@ -81,9 +81,9 @@ func validateStructuredReplacementQuotaWithPolicy(usage repository.UserStorageUs
 }
 
 func (s *Service) createTaskWithinStorageQuota(task *model.Task, billingOrder *model.BillingOrder, policy RuntimePolicySetting) error {
-	s.storageMu.Lock()
+	unlock := s.lockUserTaskStorage(task.UserID)
 	err := func() error {
-		defer s.storageMu.Unlock()
+		defer unlock()
 		return createTaskWithStorageQuotaRepository(s.repo, task, billingOrder, policy)
 	}()
 	if err == nil {
@@ -93,7 +93,7 @@ func (s *Service) createTaskWithinStorageQuota(task *model.Task, billingOrder *m
 }
 
 func createTaskWithStorageQuotaRepository(repo *repository.Repository, task *model.Task, billingOrder *model.BillingOrder, policy RuntimePolicySetting) error {
-	usage, err := repo.UserStorageUsage(task.UserID)
+	usage, err := repo.UserTaskStorageUsage(task.UserID)
 	if err != nil {
 		return err
 	}
@@ -113,15 +113,21 @@ func (s *Service) saveTaskCompletionWithinStorageQuota(task *model.Task, resultJ
 	if err != nil {
 		return err
 	}
-	s.storageMu.Lock()
-	defer s.storageMu.Unlock()
+	unlock := s.lockUserTaskStorage(task.UserID)
+	defer unlock()
 
-	usage, err := s.repo.UserStorageUsage(task.UserID)
+	_, isTeam := model.TeamIDFromContentKey(task.UserID)
+	var usage repository.UserStorageUsage
+	if isTeam && task.Type == "canvas_text" {
+		usage, err = s.repo.UserStorageUsage(task.UserID)
+	} else {
+		usage, err = s.repo.UserTaskStorageUsage(task.UserID)
+	}
 	if err != nil {
 		return err
 	}
 	var register func(*repository.Repository) error
-	if _, team := model.TeamIDFromContentKey(task.UserID); team && task.Type == "canvas_text" {
+	if isTeam && task.Type == "canvas_text" {
 		asset, encoded, err := s.workspaceTextResultAsset(task, resultJSON)
 		if err != nil {
 			return err

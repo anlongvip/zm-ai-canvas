@@ -4,8 +4,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const skillsDir = join(root, "skills");
 const webSrc = join(root, "web/src");
 
@@ -25,7 +26,7 @@ const trackedDirs = new Set();
 for (const file of tracked) for (let index = file.indexOf("/"); index !== -1; index = file.indexOf("/", index + 1)) trackedDirs.add(file.slice(0, index));
 const isTracked = (path) => tracked.has(path) || trackedDirs.has(path);
 
-const sourceFiles = walk(webSrc, (file) => /\.(css|ts|tsx)$/.test(file)).filter((file) => tracked.has(relative(root, file)));
+const sourceFiles = walk(webSrc, (file) => /\.(css|ts|tsx)$/.test(file)).filter((file) => tracked.has(relative(root, file).replace(/\\/g, "/")));
 const sources = sourceFiles.map((file) => readFileSync(file, "utf8")).join("\n");
 
 const definedVars = new Set();

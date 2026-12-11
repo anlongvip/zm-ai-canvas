@@ -68,9 +68,9 @@ func (s *Service) LogAPICall(log model.ApiCallLog) error {
 	if err != nil {
 		return err
 	}
-	s.storageMu.Lock()
-	defer s.storageMu.Unlock()
-	usage, err := s.repo.UserStorageUsage(log.UserID)
+	unlock := s.lockUserTaskStorage(log.UserID)
+	defer unlock()
+	usage, err := s.repo.UserTaskStorageUsage(log.UserID)
 	if err != nil {
 		return err
 	}

@@ -368,10 +368,6 @@ func (r *Repository) SettleBillingOrderWithAudioDuration(id string, providerRequ
 	return r.settleBillingOrder(id, providerRequestID, &durationMs, false)
 }
 
-func (r *Repository) SettleBillingOrderWithRunningHubRuntime(id string, providerRequestID string, durationMs int64) error {
-	return r.settleBillingOrder(id, providerRequestID, &durationMs, true)
-}
-
 func (r *Repository) settleBillingOrder(id string, providerRequestID string, audioDurationMs *int64, allowFixedRequestVideo bool) error {
 	var observedUsage *BillingUsage
 	var observedUsageSource string
@@ -902,39 +898,6 @@ func zeroPricedTokenOrder(order model.BillingOrder) bool {
 	return true
 }
 
-// CloseRefundedRuntimeBillingReview records an operator's decision to keep the
-// original refund. Its reservation was already released; no money moves here.
-func (r *Repository) CloseRefundedRuntimeBillingReview(id, actorUserID, note string) error {
-	if strings.TrimSpace(actorUserID) == "" || strings.TrimSpace(note) == "" {
-		return errors.New("runtime billing review requires an operator and a note")
-	}
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		var order model.BillingOrder
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&order, "id = ?", id).Error; err != nil {
-			return err
-		}
-		if !order.SupportsVideoRuntimeSettlement() ||
-			order.RefundedAt == nil || order.ActualAmountMicrocredits != 0 || order.SettledAt != nil || order.RefundedAmountMicrocredits != order.AmountMicrocredits {
-			return ErrBillingStateConflict
-		}
-		if order.Status == model.BillingStatusRefunded && order.ResolvedBy != "" {
-			return nil
-		}
-		if order.Status != model.BillingStatusUncertain {
-			return ErrBillingStateConflict
-		}
-		updated := tx.Model(&model.BillingOrder{}).Where("id = ? AND status = ?", id, order.Status).
-			Updates(map[string]any{"status": model.BillingStatusRefunded, "error": "", "resolved_by": actorUserID, "resolution_note": note, "updated_at": time.Now()})
-		if updated.Error != nil {
-			return updated.Error
-		}
-		if updated.RowsAffected != 1 {
-			return ErrBillingStateConflict
-		}
-		return nil
-	})
-}
-
 func (r *Repository) RefundBillingOrder(id string, errorText string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := lockTeamForBilling(tx, id); err != nil {
@@ -944,11 +907,8 @@ func (r *Repository) RefundBillingOrder(id string, errorText string) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&order, "id = ?", id).Error; err != nil {
 			return err
 		}
-		// 上游 v1.8.3 把退款主体抽成 refundBillingOrder，手动入口本身不再校验业务状态。
-		// 二开的不确定单防护必须留在这里：按秒计费的视频订单在运行时恢复被判定为
-		// 余额不足后，预留已经退回过，再次手动退款会动用其他订单的冻结积分。
-		if order.IsRefundedRuntimeReview() {
-			return ErrBillingStateConflict
+		if err := guardRefundableBillingOrder(order); err != nil {
+			return err
 		}
 		return refundBillingOrder(tx, order, errorText)
 	})
@@ -1014,6 +974,9 @@ func updateBillingOrderState(tx *gorm.DB, order model.BillingOrder, updates map[
 }
 
 func refundBillingOrder(tx *gorm.DB, order model.BillingOrder, errorText string) error {
+	if err := guardRefundableBillingOrder(order); err != nil {
+		return err
+	}
 	if order.Status == model.BillingStatusRefunded {
 		return nil
 	}

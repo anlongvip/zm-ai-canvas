@@ -89,7 +89,14 @@ jobs:
         if: matrix.shard == 'rest'
         working-directory: backend/agent-runtime/pi
         run: node --test *.test.mjs
+      - name: Restore cached redis-server for integration tests
+        id: redis-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/redis/bin
+          key: ci-redis-${{ runner.os }}-${{ runner.arch }}-4d1a341aaf0b96f9d2c43418efac732e31dc28ad
       - name: Checkout Redis source for integration tests
+        if: steps.redis-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@v4
         with:
           repository: redis/redis
@@ -98,10 +105,13 @@ jobs:
           path: .local/cache/ci-redis
           persist-credentials: false
       - name: Build redis-server for integration tests
+        if: steps.redis-cache.outputs.cache-hit != 'true'
         # 用例自己拉起临时 Unix socket 实例，不需要安装或启动系统 Redis 服务。
         run: |
           make -C ../.local/cache/ci-redis -j2 MALLOC=libc BUILD_TLS=no REDIS_CFLAGS= REDIS_LDFLAGS= redis-server
           install -Dm755 ../.local/cache/ci-redis/src/redis-server "$RUNNER_TEMP/redis/bin/redis-server"
+      - name: Enable redis-server on PATH
+        run: |
           echo "$RUNNER_TEMP/redis/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/redis/bin/redis-server" --version
       - name: Check formatting
@@ -130,8 +140,8 @@ jobs:
           out="$RUNNER_TEMP/go-tests.jsonl"
           if [ "$SHARD" = rest ]; then
             packages=$(go list ./... | grep -vx 'yingce/backend/internal/app')
-            # shellcheck disable=SC2086 # 包路径不含空格，按空白展开为多个参数。
-            go test -json -timeout=20m $packages | tee "$out"
+            # shellcheck disable=SC2086 # 包路径不含空格，按空白展开为多个参数；-p 1 避免多包并发踩同一 Postgres 测试库。
+            go test -p 1 -json -timeout=20m $packages | tee "$out"
             exit 0
           fi
           # 顶层用例按名字排序后轮转分片；子用例跟随顶层用例，不会被拆开或漏跑。
@@ -197,14 +207,13 @@ jobs:
         env:
           PAYMENT_PLUGIN_SMOKE_TEST: "1"
         run: sh plugin-packages/verify-payment-packages.sh --all linux amd64
-      # 发布时 backend/Dockerfile 会在两种架构的原生 Runner 上执行 smoke。
-      # PR 仍独立验证双架构，不能因没有发布任务而遗漏 ARM64 验收。
+      # 发布镜像目前仅构建 amd64；PR 与 main 推送均独立执行双架构 payment-package-smoke，避免 ARM64 支付插件漏检。
       - uses: docker/setup-qemu-action@v3
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
       - uses: docker/setup-buildx-action@v3
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
       - name: Build and execute payment packages for every image platform
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -228,6 +237,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.9
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
       - name: Reject leftover package manager lockfiles
         working-directory: ${{ github.workspace }}
         run: |

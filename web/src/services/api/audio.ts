@@ -1,4 +1,5 @@
 import { audioMimeType, normalizeAudioFormatForConfig, normalizeAudioFormatValue, normalizeAudioSpeedValue, normalizeAudioVoiceForConfig, normalizeAudioVoiceValue } from "@/lib/audio-generation";
+import { fetchCheckedBlob } from "@/lib/fetch-blob";
 import { createChannelTransport } from "@/services/api/channel-transport";
 import { uploadMediaFile, type UploadedFile } from "@/services/file-storage";
 import { buildApiUrl, resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
@@ -178,7 +179,7 @@ async function downloadAsyncAudio(config: AiConfig, taskId: string, state: Recor
     const resultUrl = asyncAudioResultUrl(state);
     let blob: Blob;
     if (resultUrl.startsWith("data:audio/")) {
-        blob = await (await fetch(resultUrl, { signal: options?.signal })).blob();
+        blob = await fetchCheckedBlob(resultUrl, { signal: options?.signal });
     } else if (/^https?:\/\//i.test(resultUrl)) {
         blob = await audioTransport(config).getExternalBlob(resultUrl, undefined, options);
     } else {

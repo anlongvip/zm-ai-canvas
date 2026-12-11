@@ -25,7 +25,12 @@ export function colorGradeCssFilter(grade: CanvasColorGrade) {
 
 // 同一张图 + 同一组参数在一次会话内只上传一次。
 // 不做跨会话缓存：那需要往节点 metadata 回写，而构建参考图的路径拿不到写入通道。
+const MAX_COLOR_GRADE_CACHE_ENTRIES = 128;
 const publishedCache = new Map<string, { url: string; storageKey: string; type: string }>();
+
+export function clearCanvasColorGradeCache() {
+    publishedCache.clear();
+}
 
 function cacheKey(url: string, grade: CanvasColorGrade) {
     return `${url}|${grade.brightness}|${grade.contrast}|${grade.saturate}|${grade.hueRotate}`;
@@ -79,6 +84,10 @@ export async function resolveCanvasColorGradeReference(image: ReferenceImage): P
         const storageKey = resourceStorageKey(resource.id);
         const url = resource.publicUrl || resourceFileUrl(resource.id);
         const type = resource.mimeType || "image/png";
+        if (publishedCache.size >= MAX_COLOR_GRADE_CACHE_ENTRIES) {
+            const oldestKey = publishedCache.keys().next().value;
+            if (oldestKey !== undefined) publishedCache.delete(oldestKey);
+        }
         publishedCache.set(cacheKey(source.url, source.grade), { url, storageKey, type });
         return { ...image, dataUrl: "", url, storageKey, type };
     } catch (error) {

@@ -12,7 +12,6 @@ import { StudioOpening } from "@/pages/projects/studio/studio-opening";
 import { workspaceRoutePages } from "@/lib/workspace-route-modules";
 import { preloadableLazy } from "@/lib/preloadable-lazy";
 import { CanvasRefreshShell } from "@/pages/canvas/canvas-refresh-shell";
-import { AuthScene } from "@/pages/auth/auth-scene";
 import RouteErrorPage from "@/pages/route-error";
 import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { teamIdFromPath } from "@/lib/team-query-keys";
@@ -63,6 +62,7 @@ const AdminFeedbacksPage = lazyAdminPage(() => import("@/pages/admin/feedbacks/f
 const UsersPage = lazyAdminPage(() => import("@/pages/admin/users/users-page"));
 const UserGroupsPage = lazyAdminPage(() => import("@/pages/admin/user-groups/user-groups-page"));
 const AssetsPage = workspaceRoutePages.assets;
+const AuthScene = lazy(() => import("@/pages/auth/auth-scene").then((module) => ({ default: module.AuthScene })));
 const LoginPage = preloadableLazy(() => import("@/pages/auth/login"));
 const RegisterPage = preloadableLazy(() => import("@/pages/auth/register"));
 const ForgotPasswordPage = preloadableLazy(() => import("@/pages/auth/forgot-password"));
@@ -145,7 +145,7 @@ function devRoutes() {
 
 const routes: RouteObject[] = [
     {
-        element: <AuthScene />,
+        element: fullScreenDeferred(<AuthScene />),
         errorElement: <RouteErrorPage />,
         children: [
             { path: "/login", element: fullScreenDeferred(<LoginPage />) },

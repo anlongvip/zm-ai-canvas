@@ -1,7 +1,7 @@
 import { Button, Popover, Progress, Segmented, Spin } from "antd";
 import { CheckCircle2, Clock3 } from "lucide-react";
 import { QueueIcon } from "@/components/ui/ecommerce-icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { parseBackendGenerationResult } from "@/services/api/generation-task";
 import { listEcommerceProjectPage, projectPlan, type EcommerceProject } from "@/services/api/ecommerce";
 import { resolveResourceVariantUrl } from "@/services/api/resources";
@@ -29,7 +29,10 @@ export function EcommerceTaskQueue({ onView, activeCount = 0 }: { onView: (proje
     const [rows, setRows] = useState<QueueRow[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const inFlightRef = useRef(false);
     const refresh = useCallback(async () => {
+        if (inFlightRef.current) return;
+        inFlightRef.current = true;
         if (open) setLoading(true);
         try {
             const [page, tasks] = await Promise.all([listEcommerceProjectPage(1, 50), listGenerationTasks(100)]);
@@ -40,13 +43,16 @@ export function EcommerceTaskQueue({ onView, activeCount = 0 }: { onView: (proje
         } catch (cause) {
             if (open) setError(cause instanceof Error ? cause.message : String(cause));
         } finally {
+            inFlightRef.current = false;
             setLoading(false);
         }
     }, [open]);
     useEffect(() => {
         if (!open) return;
         void refresh();
-        const timer = window.setInterval(() => void refresh(), 5000);
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === "visible") void refresh();
+        }, 5000);
         return () => window.clearInterval(timer);
     }, [open, refresh]);
     // 关闭时也同步一次，角标能包含其他项目仍在生成的图片；当前项目数量变化时再同步。

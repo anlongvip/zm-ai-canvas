@@ -195,6 +195,10 @@ func ecommerceVisionImageLimit(cfg ecommerceProviderConfig) int64 {
 }
 
 func ecommerceRequest(ctx context.Context, endpoint, key string, timeout time.Duration, body []byte, contentType string, attempts int) ([]byte, int, error) {
+	if _, err := ValidateOutboundURL(endpoint); err != nil {
+		return nil, 0, err
+	}
+	client := OutboundHTTPClient(timeout)
 	var last error
 	for attempt := 0; attempt < attempts; attempt++ {
 		callCtx, cancel := context.WithTimeout(ctx, timeout)
@@ -205,7 +209,8 @@ func ecommerceRequest(ctx context.Context, endpoint, key string, timeout time.Du
 		}
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("Authorization", "Bearer "+key)
-		resp, err := (&http.Client{Timeout: timeout}).Do(req)
+		ApplyDefaultOutboundHeaders(req)
+		resp, err := client.Do(req)
 		if err == nil {
 			data, readErr := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 			resp.Body.Close()

@@ -1,277 +1,64 @@
 # AGENTS.md
 
-本文件是影策仓库中 AI、自动化工具和协作者的工作约定。用户当前任务优先于本文件；本文件优先于个人习惯。所有结论应能回溯到代码、配置、测试、日志或文档，不用历史印象替代现状。
+本文件是 `anlongvip/zm-ai-canvas`（基于 `ddcat-ai/open-ai-canvas` 的 1:1 跟随二开）中 AI 与协作者的唯一精简工作约定。用户当前指令优先于本文件；所有结论必须回溯到当前代码、配置、测试或日志，不得凭历史印象推断。
 
-## 1. 项目边界
+## 1. 仓库定位与二开隔离原则
 
-影策（`ddcat-ai/open-ai-canvas`）是面向 AI 影视与短剧创作的工作台，当前仍在快速开发。公开接口、数据结构和部署配置可能直接调整；除非任务明确要求，不为旧字段、旧 API 或旧数据增加兼容层。
+- **结构**：`web/`（Vite + React 19 + TS + AntD + Tailwind + Zustand + TanStack Query）、`backend/`（Go 1.25 + Gin + GORM + SQLite/PostgreSQL + Redis）、`yingce-agent/`（独立 Node Agent 服务）、`docs/`（Fumadocs MDX）。
+- **低冲突二开**：每次上游更新都会 1:1 合并并发布。二开逻辑优先写入**独立文件**（如 `finance_billing_runtime.go`、`storage_lock.go`、`locale-bundles.ts`），在上游热点文件只保留极窄调用点；不为旧字段/旧 API 增加兼容层，不为“统一风格”大面积改写上游文件。
+- **工作区纪律**：动手前先查 `git status --short`、`git log --oneline origin/main..main`、`git worktree list`。严禁覆盖/回滚非本次任务的用户改动，不使用 `git reset --hard` 或 `git checkout --`。
 
-仓库由几个边界清晰但可独立运行的单元组成：
+## 2. 架构与接口契约
 
-| 单元 | 技术栈 | 入口 | 责任 |
-| --- | --- | --- | --- |
-| `web/` | Vite、React 19、TypeScript、React Router、Ant Design、Tailwind、Zustand、TanStack Query | `web/src/application.tsx`、`web/src/router.tsx` | 工作区 UI、画布交互、浏览器缓存、API 调用和模型协议适配 |
-| `backend/` | Go 1.25、Gin、GORM、SQLite/PostgreSQL、Redis 协调 | `backend/cmd/server/main.go` | 登录、权限、业务 API、任务队列、资源、模型中转和后台管理 |
-| `docs/` | Next.js、Fumadocs、MDX | `docs/content/docs/` | 面向用户和开发者的专题文档；构建配置见 `docs/source.config.ts` |
+### 后端（`backend/`）
+- **调用链**：`HTTP -> handler -> service（aliases 稳定导出面）-> app（组合根）-> 业务域包 -> repository/model -> database`。域包不得 import `internal/service` 或 `internal/app`。
+- **响应与安全**：接口统一返回 `{ code, data, msg, reason }`（错误码见 `docs/content/docs/backend/http-api.mdx`），失败同时返回真实 HTTP 状态码。所有读写与管理员权限必须在 service 校验归属与身份；出站 HTTP 统一经 `internal/outbound` 做 SSRF 防护（只通过 `CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS` 精确放行私网）；控制面写接口限制请求体大小。
+- **Agent 边界**：本地未设 `YINGCE_AGENT_URL` 时内嵌运行 `backend/agent-runtime/pi`；生产配置 `YINGCE_AGENT_URL` 后只调用 `yingce-agent` 容器，远程失败**严禁回退内嵌进程**。
+- **数据表变更**：改动 schema 或字段时同步更新 `docs/content/docs/backend/backend-database.mdx`，不改动上游既有迁移编号与校验和。
 
-根目录的 `Dockerfile` 构建前端静态镜像；`nginx.conf` 托管 SPA 并代理后端。`docker-compose.dev.yml` 是源码热更新开发编排，根 `docker-compose.yml` 和 `docker-compose.local.yml` 是本地构建运行。服务器默认使用官方 Release 镜像、`docker-compose.deploy.yml`（PostgreSQL、Redis、独立 Agent、迁移服务）和宿主机 Host Updater，详细说明见 [Docker 部署](docs/content/docs/overview/docker.mdx)。
+### 前端（`web/`）
+- **API 唯一入口**：业务 JSON 只通过 `web/src/services/api/request.ts` 导出的 `http`（自动解包 `{ code, data, msg, reason }`，`code !== 0` 抛 `ApiError`，用 `ApiError.reason`/`code` 判断而非解析 `msg`）；二进制用 `http.raw`；自定义渠道走 `channel-transport.ts` + 后端 `/api/ai/custom`。
+- **原始 `fetch` 与缓存**：`fetch` 仅用于媒体 blob/data URL、资源或 SSE，必须校验 `response.ok`（媒体拉取优先用 `web/src/lib/fetch-blob.ts` 的 `fetchCheckedBlob`）。大对象用带用户 scope 的 `localforage`，账号切换必须清空 React Query、资源和内存缓存；写路径失败向上抛出，UI 必须区分本地缓存与服务端落库。
+- **UI 与画布规范**：新建或改造页面、弹窗、后台页、画布组件前先读 `skills/SKILLS.md`，按对应 Skill 执行（三层 CSS token、`AppModal`/`AppDrawer`、不新增全局 `.ant-*` 补丁、不造独立静态 HTML 代替真实页面验证）。改了 Skill 或引用路径后跑 `bun scripts/check-skills.mjs`。
 
-## 2. 开始工作前
+## 3. 本地开发、部署与安全底线
 
-### Agent 本地开发
+- **本地开发**：后端固定使用被忽略的数据目录 `CANVAS_BACKEND_DATA_DIR=../.local/project-workbench-debug go run ./cmd/server`（不把 `backend/data` 当开发库）；前端在 `web/` 仅用 Bun（禁止提交 `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock`）；默认不自行启动 dev server，除非用户要求预览或联调。
+- **生产部署**：默认采用 `scripts/install-server-image.sh` + 官方 Release + `docker-compose.deploy.yml` + Host Updater（PostgreSQL、Redis、migrate、yingce-agent、backend、web），公网仅暴露 web 端口。严禁把 `.env`、数据库、`.settings-key`、Cookie 或真实 API Key 写入日志、URL 或提交到仓库。
+- **生产操作边界**：服务器更新、回滚、修改线上配置、执行 `docker`/`systemctl`、推送远端或打发版 tag 必须经用户明确确认；健康检查不能替代登录、SSE、任务生成与计费验收。
 
-详细说明请参考 [docs/AGENT_LOCAL_DEVELOPMENT.md](docs/AGENT_LOCAL_DEVELOPMENT.md)。
+## 4. 验证纪律
 
-**快速启动**：
+- **迭代期**：只跑受影响的专项测试，同类失败连续 3 次停止盲试并汇报现象与假设。
+- **推送前门禁（必须）**：
+  - 修改过的 `web/` 文件单独执行 Prettier（`cd web && ./node_modules/.bin/prettier --write <文件>`），修改过的 `.go` 文件执行 `gofmt -w`。
+  - Windows 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-linux.ps1`（在干净提交上跑全量 Linux Go + PostgreSQL + Redis + Pi Agent + Web 检查）；Linux 直接运行 `bun scripts/verify-before-push.mjs --jobs 4`。
+  - 交付时如实列出通过项与未覆盖项，不把静态阅读当运行验证。
+- **提交规范**：`<type>(<scope>): <业务模块> - <变更摘要>`（`feat|fix|refactor|perf|docs|test|build|ci|chore|revert`）。
 
-```bash
-# 1. 安装 Agent runtime 依赖
-cd backend/agent-runtime/pi && npm install && cd ../../..
+## 5. 上游同步与发版流程（每次上游更新 = 一次发版）
 
-# 2. 启动后端（自动使用嵌入模式）
-cd backend
-CANVAS_BACKEND_DATA_DIR=../.local/project-workbench-debug go run ./cmd/server
+目标：**每次发版便宜、可重复、可回退**。详细模板见 `docs/upstream-sync.md`。
 
-# 3. 启动前端
-cd web && bun run dev
-```
+1. **同步**：`git fetch upstream`（已配置 `--no-tags` 防 tag 污染）→ 确认上游健康无半成品 → `git merge upstream/main` 处理冲突并核对下方 6 项不变量。
+2. **本地验证**：提交后运行 `scripts/verify-linux.ps1`，全绿才可推送。若主工作区有未提交 WIP，用临时 `git worktree add` 发版，不 stash 用户改动。
+3. **推 `main` 等 CI**：推送 `origin/main` 并确认同 SHA 的 CI 全绿、镜像已构建。
+4. **切版打 tag**：先跑 `bun scripts/cut-release.mjs --dry-run` 向用户确认版本号与 `CHANGELOG.md` 条目，获批后 `--push`。确认 tag 流水线**复用 main 同 SHA 镜像**（`Build` 为 skipped）且 Release 附件齐全（更新器双架构二进制、`SHA256SUMS`、`docker-compose.deploy.yml`）。
+5. **生产升级与留痕**：由用户在后台手动「检查更新 → 开始更新」；代理提供核对清单，验收后把版本、提交、三镜像 digest、Schema 与未覆盖项记入 `docs/plans/ops-log.md`。
 
-本地开发不设置 `YINGCE_AGENT_URL` 时，后端在本进程内启动 Node，无需单独启动 yingce-agent。
-
-生产 Compose 设置 `YINGCE_AGENT_URL` 后只调用 yingce-agent 容器。远程服务失败时不要回退到内嵌进程，否则同一步可能执行两次。不要删除 `yingce-agent/` 或把它从发布流程里撤掉。
-
----
-
-### 其他本地开发说明
-
-1. 先读取任务涉及的入口、调用方、配置、锁文件和相邻测试；先理解现状，再决定是否抽象或重构。
-2. 使用 `rg` / `rg --files` 搜索，优先并行读取相关文件。不要为了“统一风格”改动无关模块、依赖、格式或用户已有修改。
-3. 先形成目标边界：页面负责什么、service 负责什么、handler/service/repository 如何分层、数据和错误如何流动。新增 helper 必须消除真实重复或隔离明确协议，不能只透传参数。
-4. 检查 `git status --short`。不覆盖、不回滚、不清理非本次产生的变更；不使用 `git reset --hard`、`git checkout --` 或宽范围删除。
-5. 手工编辑使用 `apply_patch`；默认使用 ASCII，业务中文或已有 Unicode 文件除外。注释只解释非直观算法、核心入口、安全边界和降级原因。
-
-## 3. 目录职责和依赖方向
-
-### 前端
-
-- `web/src/pages/`：路由页面及页面私有 hook/组件；页面协调流程，不直接拼装后端协议。
-- `web/src/layouts/`：路由级布局、全局浮层和页面壳；不要在页面重复设置全局 body 状态。
-- `web/src/components/`：真实跨页面复用的 UI 或交互能力；页面私有组件留在页面目录。
-- `web/src/services/api/`：业务 API、模型渠道协议、资源 API；不依赖 JSX、路由或 AntD 提示。
-- `web/src/services/`：文件、媒体、同步、缓存和生成任务等跨页面副作用。
-- `web/src/stores/`：跨页面状态和持久化配置；页面临时状态留在页面，媒体大对象不进 `localStorage`。
-- `web/src/lib/`：纯函数、画布算法、协议转换、设计 token 和可独立测试的基础能力。
-- `web/src/styles/globals.css`：变量、重置和必要的第三方覆盖；页面样式优先使用现有 token 或页面样式。
-
-### 后端
-
-- `backend/internal/handler/`：HTTP 入参、鉴权上下文、调用 service、返回统一响应；不放业务判断和数据库查询。
-- `backend/internal/service/`：稳定导入面。只再导出 `internal/app` 的类型、常量和包级函数（`aliases_*.go`）。handler/cmd 继续 import 本包。
-- `backend/internal/app/`：HTTP 组合根和尚未拆出的业务实现。校验、权限、跨域编排从这里进入。画布生成调度仍主要在 `provider.go`；文本 / 图片 / 视频遗留 / 音频 / HTTP / 声明式协议分别在 `provider_text.go`、`provider_image.go`、`provider_video.go`、`provider_audio.go`、`provider_http_client.go`、`provider_protocol.go`。技能库在 `internal/skills`，提示词与风格在 `internal/prompts`，登录注册在 `internal/auth`，画布分享在 `internal/canvas`，资源引用解析在 `internal/assets`，运行时策略/限流/worker 在 `internal/platform`，错误码与通用工具在 `internal/kernel`，出站 SSRF 在 `internal/outbound`，Agent 上下文检查点契约在 `internal/agentcontext`。域包不得 import `internal/service` 或 `internal/app`。
-- `backend/internal/repository/`：GORM 查询和持久化；不承载业务策略。
-- `backend/internal/model/`：结构、枚举和简单模型方法；不调用外部服务。
-- `backend/internal/provider/`：模型供应商能力和协议实现。
-- `backend/internal/database/`：数据库连接、迁移和连接池。
-- `backend/cmd/`：可执行入口、迁移和启动配置；启动参数不得绕过数据目录约束。
-
-调用链应保持为：`HTTP -> handler -> service（别名）-> app（组合根）-> 业务域包 -> repository/model -> database/resource`；需要模型上游时由域包或 app 进入 `protocol` / `generation` / `outbound`。跨层调用必须有明确理由并补测试。
-
-### Agent、插件和文档
-
-- 修改 `docs/` 前确认内容属于专题文档，而不是把长篇说明重新复制到根 README。目录索引见 `docs/index.md`。
-
-## 4. 前端 API 和状态合同
-
-### 后端业务 JSON
-
-业务 API 的唯一调用入口是 `web/src/services/api/request.ts` 导出的 `http`：
-
-- 模块写 `http.get/post/put/patch/delete`，由 `http` 解包 `{ code, data, msg, reason }`。不要再写 `request(apiClient.*)`，也不要再 `axios.create`。
-- 二进制或非信封响应用 `http.raw`（CSV、诊断包 zip）。
-- `apiClient` 只留给拦截器和 `http` 内部；默认 `VITE_CANVAS_BACKEND_URL || "/api"`、`withCredentials: true`，登录 Cookie 不放进 URL。
-- `request()` 仍可用于测试信封解包，不是业务模块的调用面。
-- 后端成功响应为 `{ code: 0, data: T, msg: string }`；HTTP 200 不等于业务成功，`code !== 0` 必须抛错。失败时用 `ApiError.reason` / `ApiError.code` 判断类型，不要解析 `msg`。错误码见 `web/src/services/api/error-codes.ts` 与 `docs/content/docs/backend/http-api.mdx`。
-- OpenAPI 3.0 在 `GET /api/openapi.yaml`。不要从规范生成 TypeScript 客户端来替换 `http` 模块。
-- API 模块定义并导出接口类型；页面和 React Query 直接接收解包后的 `data`，不重复访问 `.data.data`。
-- 查询参数使用 `compactApiParams` / `serializeApiParams`；取消请求传递 `AbortSignal` 并保留取消语义。
-- `FormData` 不手动设置 `Content-Type`，让 Axios 生成 boundary。写路径失败必须向上抛出，不能 `catch { return defaultValue }`。
-
-### 模型渠道和流式请求
-
-- 自定义渠道 URL/Header 仍由 `custom-channel-relay.ts` 的 `channelRequest` 解析；实际发出走 `channel-transport.ts` 的 `createChannelTransport`。image / video / audio 只组协议 payload，不再各自 `axios + channelRequest`。
-- 自定义渠道必须由登录态后端 `/api/ai/custom` 中转；重建 headers 时清除 `x-goog-api-key` 和旧的 `X-Canvas-Upstream-Headers`，不得把第三方密钥放入浏览器 URL。
-- Provider 特有 payload、响应解包和状态机留在对应 `image.ts`、`video.ts`、`audio.ts`；不要塞进通用 `request.ts`。
-- 原始 `fetch` 仅用于媒体 blob/data URL、资源、Worker 或 SSE；必须检查 `response.ok`，传递正确的 `credentials` 和 `signal`。
-- 文本任务 SSE 是 `GET /api/tasks/:id/text-events`，游标是递增事件 `id`；断线使用 `Last-Event-ID` 或 `?after=`，不能把任务 ID 当游标。
-- 代理只对文本任务和明确的系统模型事件流路径关闭缓冲/缓存/gzip；不要给所有 `/api/` 请求复制长超时和 `proxy_buffering off`。
-
-### 数据、缓存和写路径
-
-- 画布、项目、任务、素材和大 JSON 使用带用户 scope 的 `localforage`；`localStorage` 只保存小型配置、当前 scope 或 UI 偏好。
-- 用户切换时隔离 React Query、localforage 和资源缓存；不能让账号之间串数据。
-- 后端不可用时的本地缓存是降级，不代表服务端已保存。UI 必须区分“本地缓存成功”和“服务端持久化成功”。
-- 生成、激活、审批、权限、删除、上传、配额、账务和密钥相关操作属于强校验写路径；不使用空 ID、默认用户、默认权限或默认额度兜底。
-- 素材删除必须先检查项目、画布、任务和其他业务引用；有引用则保留并返回来源，无引用才清理物理对象。物理删除失败不得删除素材记录。
-
-## 5. 后端响应、权限和安全
-
-- Gin 接口统一返回 `{ code, data, msg, reason }`；失败时 HTTP status 和业务 `code` 都应表达真实失败，不把所有错误包装成 200。机器可读原因放在 `reason`，见 `docs/content/docs/backend/http-api.mdx`。
-- 所有对象读取、更新、删除都在 service 校验当前用户和资源归属；管理员权限在 service 校验，不依赖前端隐藏按钮。
-- 默认拒绝本机、私网和链路本地上游。可信开发主机只能通过 `CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS` 精确放行；不要设置“允许全部私网”来绕过 SSRF 防护。
-- 用户 API Key 保存在浏览器本地，任务创建时可能提交给自部署后端；只在可信部署和 HTTPS 下使用真实密钥。日志、错误上报、URL、localStorage 和持久任务正文不得写入敏感 URL、Cookie 或 API Key。
-- 生产必须配置明确的 `CANVAS_CORS_ORIGINS`，保持 HTTPS，限制数据库、备份、数据目录和 `.settings-key` 权限；默认关闭公开注册。
-- 数据库字段或表变化时同步更新 `docs/content/docs/backend/backend-database.mdx`，不能只改 GORM model。
-
-## 6. 画布、UI 和设计系统
-
-- 画布组件、状态、算法分别放在 `web/src/components/canvas/`、`web/src/stores/canvas/`、`web/src/lib/canvas/`。事件忽略选择器必须覆盖 modal、popover、dropdown 等浮层。
-- 画布拖拽、连接、缩放和快捷键要考虑 pointer capture、滚轮冒泡、焦点以及 `data-canvas-no-zoom` / `data-canvas-wheel-scroll` 边界。
-- 节点和对象名称要有可发现的铅笔入口并支持单击编辑；双击或右键不能是唯一入口。图片节点保持原始比例，面板不能长期遮挡主要画布空间。
-- Ant Design 共性主题和控件状态集中在 `web/src/lib/app-theme.ts` / `AppProviders`。自带外壳的产品弹窗用 `AppModal flush`，侧栏用 `AppDrawer`；不要再复制 `padding: 0` 的 Modal styles。内容外壳仍是 `.ant-modal-container`。
-- 第三方覆盖限定在具体组件，不新增全局 `.ant-modal-*`、`.dark .ant-switch-*`、`.ant-checkbox-*` 或 Segmented 状态补丁。新增 CSS 前先搜索同名选择器，回到唯一源规则修改。
-- 新建或改造页面、面板、弹窗、后台页、画布组件之前，先读 `skills/SKILLS.md`，按 §0 开工协议先回答四个问题再复述任务，然后按「按任务找」或「按代码位置找」读取 `skills/yingce-product-design`、`yingce-canvas-ui`、`yingce-ui-system`、`yingce-color`、`yingce-ui-copy`，交付前按 `skills/yingce-page-review` 自检。这些 Skill 是产品设计、画布组件、UI、配色与文案的可执行规范，任何 AI 都按它执行。改了 Skill 或重命名其中引用的代码后运行 `bun scripts/check-skills.mjs`。
-- 遵循 `docs/ui-design-system.md` 及项目三层 token：Primitive → Semantic → Component。inline style 优先引用 `var(--token-name)`，不要散落颜色、圆角、阴影和层级字面值。
-- 主操作、普通选中、Checkbox/Radio、Switch 是不同颜色角色；持久切换使用 `aria-pressed`，`type="primary"` 只表示当前主要命令。尊重 `prefers-reduced-motion`，键盘导航保留 `:focus-visible`。
-- 修改既有页面时直接修改真实组件、样式和路由。不得创建独立 HTML 来代替真实页面验证；只有用户明确要求原型或隔离设计稿时才可生成，并放在仓库根目录的 `.local/tmp/` 或用户指定位置，不得放入 `web/public/` 或产品构建目录。
-
-## 7. 本地开发、部署和数据目录
-
-- 先阅读 `.env.example` 和对应 Compose 文件。宿主机后端开发必须使用 Git 忽略的 `.local/project-workbench-debug`，通过 `CANVAS_BACKEND_DATA_DIR` 显式指定；不要把 `backend/data` 当作开发账号数据库。
-- 本地缓存放 `.local/cache`；不要提交数据库、上传文件、`.env`、真实密钥、构建产物或编辑器配置。
-- 会话中使用的临时文件统一放在仓库根目录的 `.local/tmp/`，包括临时脚本、生成的图片和视频、下载素材及中间产物。需要时创建该目录，用户明确指定存放位置时按其要求执行。
-- 宿主机开发：`backend/` 运行 `CANVAS_BACKEND_DATA_DIR=../.local/project-workbench-debug go run ./cmd/server`，`web/` 使用 Bun 和 Vite；不要用 pnpm/npm 覆盖同一套 `node_modules`，也不要提交 `pnpm-lock.yaml` 或 `package-lock.json`。Docker 热更新使用 `docker-compose.dev.yml`；本地构建运行使用 `docker-compose.local.yml`。
-- 用户要求“部署到服务器/云服务器/生产环境”且未指定方式时，默认采用 `scripts/install-server-image.sh` + 官方已发布 Release + `docker-compose.deploy.yml` + Host Updater；先确认该 Release 的镜像、更新器二进制和 `SHA256SUMS` 可用，按同一 Release 固定 `CANVAS_IMAGE_TAG` 和 `REPOSITORY_REF`。不要自行简化成 `web/backend` 两容器 SQLite 编排或生成替代 `compose.yml`；用户明确要求源码构建或轻量试运行时才选择对应方案，并说明在线更新边界。GHCR 拉取失败应排查网络、包可见性和认证，不静默切换为不受管源码部署。
-- 生产 Compose 使用 `docker-compose.deploy.yml`（PostgreSQL、Redis、migrate、yingce-agent、backend、web）。源码构建可叠加 `docker-compose.build.yml`，但本地镜像不由 Host Updater 管理；`scripts/install-server.sh` 不安装更新器，不能当作在线更新安装入口。公网只暴露 web 的 `CANVAS_HTTP_PORT`（默认 `3000`），backend `8080` 留在 Compose 网络内。
-- 诊断已有部署时，依据实际 Compose 文件、容器镜像、数据库驱动、数据挂载和 Host Updater 状态分别报告。源码构建不等于 local，SQLite 不证明使用了 `docker-compose.local.yml`，自定义文件名也不证明采用了任何仓库编排。已有 SQLite/自定义部署须先备份、迁移和验证，再转为受管部署；不要直接覆盖原 Compose 或数据卷。
-- 默认不启动 dev server；只有用户明确要求浏览器预览或联调时才启动，并先确认端口、数据目录和现有进程。
-- 健康检查只能证明入口可用，不能替代登录、SSE、任务生成和资源访问验证。
-
-## 8. 验证纪律
-
-- 测试和推送前验证在与日常开发环境隔离的工作区执行。验证范围和通过标准沿用本节约定。
-
-项目当前默认不自动运行语法检查、类型检查、测试或构建（推送前例外，见下方「推送前验证」）。用户明确要求验证，或改动风险需要验证时，按范围选择最小充分命令，并在交付中如实记录：
-
-- 前端：`cd web && bun run build`；专项测试用 `bun test ...`。UI 退场规则用 `bun run lint`（只禁 antd Empty 和静态 `Modal.confirm`，不是风格检查）。
-- 后端：`cd backend && go test ./...`；涉及 PostgreSQL、资源、任务或权限时补对应集成/冒烟路径。
-- 云端 Agent：前端事件流和审批路径依赖后端 `/api/agent` 接口；在该接口实现后补充后端冒烟、Worker 运行和 SSE 断线重连验证。
-- 文档站：`cd docs && bun run types:check` 或 `bun run build`。
-- UI 变更能浏览器验证时，检查关键路由、明暗主题、滚动、弹窗、空态和核心交互；不能验证时说明替代依据，不把静态阅读或 `git diff` 写成运行验证。
-- 验证必须针对真实实现：优先专项测试、类型检查、项目 build 或真实路由浏览器验收。独立 HTML、静态仿制页面和脱离应用状态的截图不能作为真实页面通过的证据。
-
-同类失败连续三次时停止盲试，记录现象、已排除项和新假设，再切换路径或请求用户决策。
-
-### Bug 排查与修复
-
-- 修复 Bug 前，必须先通过复现、日志、测试或代码调用链确认真正触发问题的原因。根因未确认前，只做排查和验证，不修改项目代码。
-- 如果已经改了代码，后续证据表明该改动针对的原因与 Bug 无关，必须还原这次改动后再继续排查。只撤回本次改动，保留用户和其他协作者的修改。
-
-### 推送前验证（必须）
-
-推送到 `main` 或任何会触发 CI 的分支前，必须在隔离工作区通过 CI「Quality checks」中与改动相关的检查；未通过不得推送，也不要推送后再看 CI 修。
-
-1. `git fetch` 后把本地提交 rebase 到最新的远端分支，再验证要推送的那组提交；工作区应干净（未提交改动会混进验证结果）。
-2. 在仓库根目录运行 `bun scripts/verify-before-push.mjs`。脚本按相对 `origin/main` 的改动挑选检查并行运行：
-   - Web：改动文件格式（`check-changed-formatting.mjs`，与 CI 同口径）、`typecheck`、`lint`、`bun run test`（含 `pretest`）；改动路径含 `previs` 时加跑预演台 Chrome E2E。
-   - 后端：`gofmt -l`、非 `internal/app` 包测试、`internal/app` 按 CI 方式分 4 片并行；装有 `golangci-lint` 时加跑 Agent 静态检查。
-   - 每项输出写入 `.local/cache/verify/`，失败时打印末尾。`--jobs <n>` 控制并行数（默认 CPU 核数），`--all` 跑全部（含 E2E），`--only web|backend` 只用于迭代，推送前最后一次用默认范围。
-3. 新增或修改的 `web/` 文件按 Prettier 格式化（`cd web && ./node_modules/.bin/prettier --write <文件>`）。只格式化本次改动的文件，不要对整个目录运行 `bun run format`。
-4. 交付说明里列出脚本的总结行，以及「本地未覆盖」的项（支付插件双架构、缺少 PostgreSQL/Redis 时跳过的用例）；这些由 CI 兜底，推送后要确认 CI 结果。
-
-迭代修改期间不必每次跑全量：只跑受影响的专项测试，最后推送前跑一次脚本。多个 Agent 同时工作时，各自在独立工作区或互不重叠的路径上验证，不要在同一工作区同时运行两份脚本。
-
-## 9. 文档与交付
-
-- 根 `README.md` 只保留项目定位、能力概览、快速开始、部署、安全和文档入口；详细专题写入 `docs/content/docs/`。
-- 功能、代码地图、待办、待测试分别维护在 `docs/content/docs/overview/features.mdx`、`docs/content/docs/backend/code-map.mdx`、`docs/content/docs/progress/todo.mdx`、`docs/content/docs/progress/pending-test.mdx`。已实现但未由用户确认的变化先写入 `pending-test.mdx`。
-- RunningHub 二开与发版的当前状态、业务不变量、上游 SHA、合并冲突、验证证据和下一步统一记录在 `docs/plans/runninghub-release-handoff.md`；每次相关代码、配置、测试、同步、Release、生产升级或用户决策变化都必须追加变更日志。
-- API、数据表、SSE、资源存储、部署或安全边界变化时同步对应专题文档；不要只改代码和根 README。
-- 文档默认中文，不写过期日期，不公开密码、Token、Cookie、真实账号或机器敏感路径。命令、端口、环境变量必须以当前脚本和 Compose 为准。
-- Git 提交说明使用 `<type>(<scope>): <业务模块> - <变更摘要>`，`type` 为 `feat|fix|refactor|perf|docs|test|build|ci|chore|revert`。
-
-交付前至少检查：改动是否聚焦、调用方和类型是否同步、错误/权限/数据归属是否完整、必要文档是否同步、验证是否如实说明、是否留下密钥或本地数据。
-
-## 10. 上游同步与发版（每次上游更新 = 一次发版）
-
-本仓库是 `ddcat-ai/open-ai-canvas` 的二开（`origin` 为自有 remote）。策略是 **1:1 跟随**：作者推进一次主线，这边就同步并发布一版；服务器由管理员在后台手动「检查更新 → 开始更新」。
-
-因此流水线的目标不是「少发版」，而是「**每次发版都便宜、可重复、可回退**」。任何让单次发版变贵的环节，都要在流程里消掉，而不是靠不升级来回避。
-
-### 10.1 同步（预算 ≤ 20 分钟）
-
-1. `git fetch upstream`，记录旧/新 `upstream/main` SHA（写进 CHANGELOG 与 `docs/upstream-sync.md`）。
-2. 在 `origin/main` 上 `git merge upstream/main`；二开提交保持小粒度、按主题独立，便于上游内建同一能力后整条删除。
-3. 只处理双方都改过的文件冲突（当前约 20 余个），核对业务不变量：RunningHub 准入 / 档位 / 实际运行时间结算 / 取消退款 / 任务恢复、Agent drain、支付渠道配置、host-updater、镜像标签规则。
-4. **上游健康闸门**：合并前确认 `upstream/main` 的提交本身不是半成品（上游 CI 红、明显未完成的迁移、临时调试代码）。上游红时可以合并跟进，但**不得发版**。
-5. 运行 `bun scripts/verify-before-push.mjs --jobs 4`（默认范围约 3–4 分钟，实测 12 项 210 秒），失败先修。
-6. 推送 `origin/main`，确认同 SHA 的 CI 通过。
-
-### 10.2 发版（同一上游 SHA 只发一次；每天最多一个版本）
-
-1. **一次提交改完 VERSION 与 CHANGELOG**：优先用 `bun scripts/cut-release.mjs`（先 `--dry-run` 预览）生成条目并打 tag；`CHANGELOG.md` 必须有 `## vX.Y.Z.N` 段落，正文写明上游 SHA 范围、二开功能变化、Schema 迁移与回退条件。缺条目会让 tag 构建的 `prepare` 步骤直接失败。
-2. 打 tag 并在 CI 中**复用 main 已构建的同 SHA 镜像**；只有镜像缺失或 digest 校验失败才允许重建。
-3. Release 四件附件必须齐全：更新器二进制（amd64/arm64）、`SHA256SUMS`、`docker-compose.deploy.yml`；三张业务镜像 digest 与 tag 一致。
-4. 发布后按模板更新既有验收文档（填 SHA、digest、Schema、耗时、未覆盖项），证据放 `.local/cache/release-<version>/`，不新写一份文档。
-5. 发布成功后再通知管理员去后台手动检测更新；不要跳过 Release 直接改服务器。
-
-### 10.3 上线（后台手动，不自动定时）
-
-- 升级前只读核对：磁盘余量、上次备份存在、当前三镜像 digest、活动任务数、Schema 版本。
-- 更新器负责顺序：`pull`（不停服）→ 排空 → 停服 → 备份 → 迁移 → 切换 → 健康窗口。任何一步不要手工插队或跳过。
-- 升级后核对：版本与提交、Schema 计数、三镜像 digest、五个长期服务健康、历史任务与视频可访问、错误日志无新增 panic/5xx。
-- 备份与旧镜像保留最近 3 个版本，超出后清理；磁盘低于安全水位时**先清理再发版**，不要带着满盘执行更新。
-
-### 10.4 兼容性回归（每次发版前必跑）
-
-二开能否兼容，靠这张表而不是靠「没有冲突」：
+### 发版必核二开不变量（仅靠无冲突不够）
 
 | # | 回归项 | 判定标准 |
 | --- | --- | --- |
-| 1 | RunningHub 三档（普通 / Plus / Ultra）准入与单价 | 与上一版记录逐项一致 |
-| 2 | 实际运行时间结算（`taskCostTime` → 积分） | 单价 × 时长与档位一致 |
-| 3 | 取消 / 退款链路 | 终态、退款金额与审计记录一致 |
-| 4 | 支付下单 / 查单 / 关单 | 已知 `yiyun_order_not_found` 不得扩散到新订单 |
+| 1 | RunningHub 档位准入与单价 | 普通 / Plus / Ultra 档位与单价配置逐项一致 |
+| 2 | 实际运行时间结算 | `taskCostTime` 成本核算与固定/按秒销售口径一致 |
+| 3 | 取消 / 退款 / 防重退 | 终态、退款额、审计流水一致，已退不确定单不可二次退款 |
+| 4 | 支付下单 / 查单 / 关单 | 无异常状态扩散，支付插件双架构冒烟通过 |
 | 5 | Agent drain 与任务恢复 | 排空后无重复执行、无丢失会话 |
-| 6 | host-updater（版本比较、备份、回滚） | 状态机可回退、备份可校验 |
+| 6 | Host Updater | 版本比较、备份、迁移、回滚状态机正常 |
 
-上游若已内建某项能力，删除自己的对应提交，并同步更新这张表。
-
-### 10.5 禁止事项
-
-- 禁止 tag 轮无条件重建三张镜像（除非镜像缺失或 digest 不符）。
-- 禁止同一 main SHA 重复打 tag，禁止一天发布多个版本。
-- 禁止推空提交触发 CI；禁止重写已推送历史（`backend/server` 等大文件是上游产物）。
-- 禁止在未记录旧镜像、未确认备份可用的情况下回滚或降级。
-- 禁止在线上标签使用 rc / 预发布号：更新器选版只排除 draft，不排除 prerelease。
-- 禁止把一次发版拆成多轮人工重跑：VERSION、CHANGELOG、tag、Release 应一次成型。
-
-### 10.6 例外：必须人工核对 diff
-
-上游改动涉及 payment-sdk / RPC 协议、数据库 schema、计费与退款、任务恢复、Agent drain、host-updater、`docker-compose.deploy.yml` 或镜像标签规则时，逐行核对并补测试，不得以「CI 全绿」替代业务判断。
-
-同步流程与验收证据模板见 `docs/upstream-sync.md`；本节的节奏与回归清单同样适用于自动化代理。
-
-### 10.7 代理执行约定
-
-本仓库的同步与发版默认由代理执行，用户负责生产动作的最终确认。
-
-**工作目录**
-- 仓库根目录 `E:\zm-ai-canvas` 是**唯一工作区**，也是 `.git` 所在处；不要删除或移动它。
-- 默认在 `main` 上工作。发版要求工作区干净；若存在用户未提交改动，新建临时 worktree 发版（`git worktree add <临时目录> main`），完成后删除，不要 stash 用户改动。
-- 未完成的功能放在独立 `codex/wip-*` 分支，不合并进 `main`。
-- 不要为同一仓库再建长期并行的 worktree；历史 Codex worktree 已清理。
-
-**每次开工先核对并报告**：`git log --oneline origin/main..main`、`git status --short`、`git worktree list`；核对完再动手，不要凭上次记忆。
-
-**每次发版的固定动作**
-1. 同步：merge 上游 → 只处理双方都改过的文件 → 跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-linux.ps1`（Linux 验证入口，约 3 分钟）。
-2. 推送 `main`，等 CI 全绿。
-3. 在干净的 `main` 上跑 `bun scripts/cut-release.mjs --dry-run`，把版本号与条目报给用户；`--push` 前需用户确认。
-4. 确认 tag 轮 `Build` 为 skipped（复用镜像）。
-5. 用户在生产后台点更新；代理提供核对清单并判读结果。
-6. 记录：版本、提交、三镜像 digest、Schema、耗时、未覆盖项，写入 `docs/plans/ops-log.md`。
-
-**边界**
-- 生产操作（后台「开始更新」、回滚、改服务器配置、执行 `docker` / `systemctl`）由用户执行或明确授权；代理不自行触发。
-- 代理不宣称未验证的结论；无法覆盖的部分要明确写出「未验证」。
-- 汇报格式：做了什么 → 结果 → 下一步等什么确认，三行以内。
+### 禁止事项
+- 禁止 tag 轮无条件重建镜像、同一 SHA 重复打 tag、一天发多版或推空提交。
+- 禁止使用 `-rc`/预发布号打线上 tag（更新器会跳过 draft 与 prerelease）。
+- 禁止重写已推送历史；禁止在未记录旧镜像与备份状态前执行回滚。
+- 上游触及支付 RPC、数据库 schema、计费退款、任务恢复、Agent drain、host-updater 或 `docker-compose.deploy.yml` 时，必须人工逐行核对 diff 并补测。

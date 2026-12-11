@@ -132,9 +132,6 @@ skills/
 | `docs/design/canvas-floating-controls.mdx` 写的「右下工作模式切换」 | 代码里 `workspaceMode` 固定为 `professional`，没有该控件 | 以 `yingce-canvas-ui/references/anatomy.md` §6 为准 |
 | `docs/design/workspace-shell-design.mdx` 写的侧栏 260px | `--workspace-sidebar-width: 250px` | 以 token 为准 |
 | 后台「电商知识与技能」用页头标签合并两个页面 | `ecommerce-management-page.tsx` | 后台规范要求每个页面独立侧栏入口 |
-| `AGENTS.md` 引用的 「web/src/services/api/error-codes.ts」 | 文件不存在；`ApiError` 在 `web/src/services/api/request.ts`，错误码说明在 `docs/content/docs/backend/http-api.mdx` | 引用这两处 |
-| `AGENTS.md` 引用的 「docs/ui-design-system.md」，以及 「docs/content/docs/canvas/canvas-node-manual.mdx」 | 两者都被 `.gitignore` 忽略，只在个别开发机上存在，克隆仓库后读不到 | Skill 只引用 Git 跟踪的文件；`check-skills.mjs` 按 `git ls-files` 校验 |
-| 仓库里同时存在 `web/src/styles/globals-1.css` | 没有任何文件引用，内容与 `globals.css` 部分重复 | 只改 `globals.css` |
 
 ## 6. 给工具配置
 

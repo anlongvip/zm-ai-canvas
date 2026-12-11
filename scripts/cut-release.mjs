@@ -63,18 +63,21 @@ function git(args, { allowFailure = false } = {}) {
 }
 
 function lastTag() {
-    const reachable = git(["tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname"], { allowFailure: true })
+    const isForkTag = (tag) => /^v\d+\.\d+\.\d+\.\d+$/.test(tag);
+    const reachableList = git(["tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname"], { allowFailure: true })
         .split("\n")
         .map((line) => line.trim())
-        .filter(Boolean)[0];
-    const highest = git(["tag", "--list", "v*", "--sort=-v:refname"], { allowFailure: true })
+        .filter(Boolean);
+    const reachable = reachableList.find(isForkTag) || reachableList[0];
+    // 忽略尚未合并的上游三段 tag（如 upstream 发布的 v1.8.8），只用四段二开 tag 校验是否落后于本仓库已发版本。
+    const highestFork = git(["tag", "--list", "v*", "--sort=-v:refname"], { allowFailure: true })
         .split("\n")
         .map((line) => line.trim())
-        .filter(Boolean)[0];
+        .filter(isForkTag)[0];
     if (!reachable) fail("当前历史里没有 v* 标签，无法推断上一个发布版本；请用 --version 显式指定");
-    if (highest && compareVersions(highest, reachable) > 0) {
+    if (highestFork && compareVersions(highestFork, reachable) > 0) {
         fail(
-            `当前分支落后：标签 ${highest} 不在 HEAD 历史里。先在 ${options.branch} 上 git pull --ff-only 再发版，` +
+            `当前分支落后：标签 ${highestFork} 不在 HEAD 历史里。先在 ${options.branch} 上 git pull --ff-only 再发版，` +
                 "否则新版本会漏掉已发布的内容。",
         );
     }

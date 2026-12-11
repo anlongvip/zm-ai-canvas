@@ -104,6 +104,16 @@ func Run(ctx context.Context, request ProcessRequest, bridge Bridge) error {
 		"HOME=" + directory.path,
 		"TMPDIR=" + directory.path,
 	}
+	if runtime.GOOS == "windows" {
+		cmd.Env = append(cmd.Env,
+			"TEMP="+directory.path,
+			"TMP="+directory.path,
+			"USERPROFILE="+directory.path,
+		)
+		if sysRoot := os.Getenv("SYSTEMROOT"); sysRoot != "" {
+			cmd.Env = append(cmd.Env, "SYSTEMROOT="+sysRoot)
+		}
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("open Agent runtime input: %w", err)

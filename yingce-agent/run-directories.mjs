@@ -28,7 +28,8 @@ export class RunDirectories {
     if (!isAbsolute(this.root)) throw new Error("YINGCE_AGENT_TEMP_DIR must be absolute");
     await mkdir(this.root, { recursive: true, mode: 0o700 });
     const info = await lstat(this.root);
-    if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o077) || (process.getuid && info.uid !== process.getuid())) {
+    const nonPrivatePosix = process.platform !== "win32" && Boolean(info.mode & 0o077);
+    if (!info.isDirectory() || info.isSymbolicLink() || nonPrivatePosix || (process.getuid && info.uid !== process.getuid())) {
       throw new Error("Agent temporary root must be a private directory owned by the service");
     }
     this.root = await realpath(this.root);
@@ -80,10 +81,16 @@ export class RunDirectories {
       try {
         const info = await lstat(path);
         if (!info.isDirectory() || info.isSymbolicLink() || (process.getuid && info.uid !== process.getuid())) continue;
-        handle = await open(join(path, markerName), constants.O_RDONLY | constants.O_NOFOLLOW);
+        const markerPath = join(path, markerName);
+        const markerLstat = await lstat(markerPath);
+        if (markerLstat.isSymbolicLink()) continue;
+        handle = await open(markerPath, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
         const markerInfo = await handle.stat();
-        if (!markerInfo.isFile() || markerInfo.size > 1024 || (markerInfo.mode & 0o077)) continue;
+        const nonPrivateMarker = process.platform !== "win32" && Boolean(markerInfo.mode & 0o077);
+        if (!markerInfo.isFile() || markerInfo.size > 1024 || nonPrivateMarker) continue;
         const marker = JSON.parse(await handle.readFile("utf8"));
+        await handle.close();
+        handle = null;
         if (marker.version !== 1 || !Number.isSafeInteger(marker.createdAt) || now - marker.createdAt < this.orphanTTL) continue;
         if (marker.parentPID !== process.pid && processAlive(marker.parentPID)) continue;
         if (marker.childPID && processAlive(marker.childPID)) continue;

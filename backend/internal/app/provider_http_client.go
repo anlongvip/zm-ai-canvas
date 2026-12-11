@@ -345,6 +345,10 @@ func doBinaryWithConsumer(req *http.Request, onChunk func(string, []byte)) ([]by
 	}
 	mimeType := resp.Header.Get("Content-Type")
 	var buffered bytes.Buffer
+	if resp.ContentLength > 0 {
+		prealloc := min(resp.ContentLength, responseLimit, int64(64<<20))
+		buffered.Grow(int(prealloc))
+	}
 	reader := io.LimitReader(resp.Body, responseLimit+1)
 	chunk := make([]byte, 32<<10)
 	for {

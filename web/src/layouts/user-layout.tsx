@@ -47,11 +47,18 @@ export default function UserLayout({ children }: { children: ReactNode }) {
         };
     }, [pathname, userId, admin, features, referralAvailable]);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
+    const agentOpen = useGlobalAgentStore((state) => state.open);
+    const agentMountedRef = useRef(false);
+    if (!adminWorkspace || agentOpen) agentMountedRef.current = true;
+    const lastFeatureRefreshRef = useRef(0);
     useEffect(() => {
         if (adminWorkspace) return;
         let active = true;
         const refresh = async () => {
             if (document.visibilityState !== "visible") return;
+            const now = Date.now();
+            if (now - lastFeatureRefreshRef.current < 1500) return;
+            lastFeatureRefreshRef.current = now;
             try {
                 const { features } = userId ? await getFeatureAvailability() : await getPublicFeatureAvailability();
                 if (active && useUserStore.getState().user?.id === userId) useUserStore.getState().setFeatures(features);
@@ -96,8 +103,9 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     }, [adminWorkspace, spatialWorkbench, productWorkspace]);
 
     // 所有登录页面共用同一个面板实例：跨路由不卸载，对话、运行和事件流都不中断。
+    // 后台页面未主动打开 Agent 时不提前加载 294KB 面板包。
     const globalAgent =
-        userId && !teamWorkspace ? (
+        userId && !teamWorkspace && (!adminWorkspace || agentOpen || agentMountedRef.current) ? (
             <Suspense fallback={null}>
                 <GlobalAgentPanel key={userId} />
             </Suspense>

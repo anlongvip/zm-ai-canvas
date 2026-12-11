@@ -129,6 +129,7 @@ export function useCanvasDrama(input: UseCanvasDramaInput) {
         // 关联的不是自动制作短剧（404）或无权访问时不重试，画布按普通关联画布处理。
         retry: (count, error) => !(error instanceof ApiError && (error.status === 404 || error.status === 403)) && count < 2,
         refetchInterval: (query) => (dramaIsWorking(query.state.data) ? 4_000 : 60_000),
+        refetchIntervalInBackground: false,
         refetchOnWindowFocus: true,
     });
     const summary = dramaId ? summaryQuery.data : undefined;

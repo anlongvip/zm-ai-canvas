@@ -93,7 +93,11 @@ const dirty = lines(git(["status", "--porcelain"]));
 const changed = [...new Set([...lines(git(["diff", "--name-only", base])), ...lines(git(["ls-files", "--others", "--exclude-standard"]))])];
 const workflowChanged = changed.some((file) => file.startsWith(".github/workflows/") || file.startsWith("scripts/verify-before-push"));
 const wantWeb = options.only ? options.only === "web" : options.all || workflowChanged || changed.some((file) => file.startsWith("web/"));
-const wantBackend = options.only ? options.only === "backend" : options.all || workflowChanged || changed.some((file) => file.startsWith("backend/") || file.startsWith(".github/scripts/"));
+const wantBackend = options.only
+    ? options.only === "backend"
+    : options.all ||
+      workflowChanged ||
+      changed.some((file) => file.startsWith("backend/") || file.startsWith("yingce-agent/") || file.startsWith("plugin-packages/") || file.startsWith(".github/scripts/"));
 const formatHead = dirty.length ? snapshotCommit() : git(["rev-parse", "HEAD"]);
 
 console.log(`基准 ${options.base} @ ${base.slice(0, 8)}，相对基准改动 ${changed.length} 个文件${dirty.length ? `（含 ${dirty.length} 个未提交改动）` : ""}`);
@@ -179,7 +183,7 @@ if (wantBackend) {
             },
         });
     }
-    if (!process.env.CANVAS_TEST_POSTGRES_DSN || spawnSync("redis-server", ["--version"]).status !== 0) notCovered.push("依赖 PostgreSQL / redis-server 的 5 个后端用例（本机缺少服务时会跳过，由 CI 检查）");
+    if (!process.env.CANVAS_TEST_POSTGRES_DSN || spawnSync("redis-server", ["--version"]).status !== 0) notCovered.push("依赖 PostgreSQL / redis-server 的 7 个后端用例（本机缺少服务时会跳过，由 CI 检查）");
 } else skipped.push("后端检查（没有 backend/ 改动）");
 
 if (!tasks.length) {
@@ -207,9 +211,10 @@ function killTree(child) {
     // pid 必须是真实子进程：process.kill(-0) 会向本脚本所在的进程组发信号。
     if (!child?.pid) return;
     try {
-        process.kill(-child.pid, "SIGTERM");
+        if (process.platform === "win32") child.kill("SIGTERM");
+        else process.kill(-child.pid, "SIGTERM");
     } catch {
-        // 进程组已经退出。
+        // 进程或进程组已经退出。
     }
 }
 

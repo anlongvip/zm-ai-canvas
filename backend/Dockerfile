@@ -77,10 +77,11 @@ ENV GIN_MODE=release
 ENV CANVAS_BACKEND_ADDR=:8080
 ENV CANVAS_BACKEND_DATA_DIR=/data
 
-RUN mkdir -p /data && chown -R app:app /data
+RUN mkdir -p /data /app/plugin-packages && chown -R app:app /data
 COPY --from=backend-build /out/yingce-backend /usr/local/bin/yingce-backend
 COPY --from=backend-build /out/migrate-schema /usr/local/bin/migrate-schema
 COPY --from=backend-build /out/migrate-sqlite-postgres /usr/local/bin/migrate-sqlite-postgres
+# 运行时仅加载顶层 *.yingce-plugin 归档，不复制解压目录、多份跨平台二进制与构建脚本。
 COPY --from=payment-package-smoke /app/plugin-packages/*.yingce-plugin /app/plugin-packages/
 COPY --from=pi-runtime-deps /app/backend/agent-runtime/pi/node_modules /app/backend/agent-runtime/pi/node_modules
 COPY backend/agent-runtime/pi/package.json backend/agent-runtime/pi/package-lock.json /app/backend/agent-runtime/pi/

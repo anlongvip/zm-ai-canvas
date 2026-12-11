@@ -17,11 +17,24 @@ test -s "$release_dir/index.html"
 mkdir -p "$html_dir"
 read -r content_digest _ < "$content_dir/SHA256SUMS"
 canvas-inspiration-store baseline "$html_dir" "$content_digest" "$content_dir/inspiration-content-v1.zip"
-# One writer per volume; do not serve a partial publication after a copy error.
+# One writer per volume; recover stale locks left behind by SIGKILL/OOM (>120s old).
 lock="$html_dir/.canvas-publish-lock"
-mkdir "$lock" || { echo 'Another publication is active; inspect the publication lock' >&2; exit 1; }
+if ! mkdir "$lock" 2>/dev/null; then
+    now_epoch=$(date +%s)
+    lock_epoch=$(cat "$lock/timestamp" 2>/dev/null || echo 0)
+    case "$lock_epoch" in ''|*[!0-9]*) lock_epoch=0 ;; esac
+    if [ "$((now_epoch - lock_epoch))" -ge 120 ]; then
+        echo "Removing stale web publication lock (age=$((now_epoch - lock_epoch))s)" >&2
+        rm -rf "$lock"
+        mkdir "$lock" || { echo 'Another publication is active; inspect the publication lock' >&2; exit 1; }
+    else
+        echo 'Another publication is active; inspect the publication lock' >&2
+        exit 1
+    fi
+fi
+date +%s > "$lock/timestamp" 2>/dev/null || true
 stage=''
-cleanup() { test -z "$stage" || rm -rf "$stage"; rmdir "$lock"; }
+cleanup() { test -z "$stage" || rm -rf "$stage"; rm -rf "$lock"; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 stage=$(mktemp -d "$html_dir/.canvas-stage.XXXXXX")

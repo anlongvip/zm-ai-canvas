@@ -11,6 +11,7 @@ import { createGenerationTaskMaterializer, createIdempotentMaterializeOutput, ma
 import { withGenerationArtifactCommitLock } from "@/services/generation-asset-repository";
 import { uploadGeneratedAssetToConfiguredSources } from "@/services/external-asset-sources";
 import { getImageBlob, resolveImageUrl, setImageBlob } from "@/services/image-storage";
+import { fetchCheckedBlob } from "@/lib/fetch-blob";
 import { generationArtifactStorageKey, loadOrStoreGenerationArtifact } from "@/services/generation-artifact-sink";
 import { createProviderNeutralGenerationTaskEffectStore } from "@/services/provider-neutral-generation-effects";
 import { getCachedResourceBlob } from "@/services/resource-blob-cache";
@@ -410,7 +411,7 @@ async function storedGenerationImage(result: NonNullable<BackendGenerationResult
     const blob = await loadOrStoreGenerationArtifact({
         effectKey: storageKey,
         read: (key) => getImageBlob(key),
-        materialize: async () => (await fetch(result.dataUrl, { signal })).blob(),
+        materialize: async () => fetchCheckedBlob(result.dataUrl, { signal }),
         write: async (key, artifact) => {
             await setImageBlob(key, artifact);
         },
@@ -437,7 +438,7 @@ async function storedGenerationMedia(dataUrl: string, effectKey: string, mediaTy
     const blob = await loadOrStoreGenerationArtifact({
         effectKey: storageKey,
         read: (key) => getMediaBlob(key),
-        materialize: async () => (await fetch(dataUrl, { signal })).blob(),
+        materialize: async () => fetchCheckedBlob(dataUrl, { signal }),
         write: async (key, artifact) => {
             await setMediaBlob(key, artifact);
         },

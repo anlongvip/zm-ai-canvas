@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -71,6 +72,9 @@ func run(ctx context.Context) error {
 	}
 	if err != nil {
 		return err
+	}
+	if err := database.EnsureRuntimePerformanceIndexes(db); err != nil {
+		slog.Warn("ensure runtime performance indexes failed", "error", err)
 	}
 
 	repo := repository.New(db)
@@ -138,6 +142,7 @@ func run(ctx context.Context) error {
 	r.Use(corsMiddleware)
 	handler.ConfigureRuntime(svc)
 	api := r.Group("/api")
+	api.Use(handler.DefaultJSONBodyLimitMiddleware())
 	status := newSystemStatus(db, svc)
 	registerSystemStatusRoutes(api, status)
 	handler.RegisterOAuthCallbackRoutes(r, svc)
@@ -154,12 +159,21 @@ func run(ctx context.Context) error {
 		_ = listener.Close()
 		return err
 	}
-	httpServer := &http.Server{Handler: r, ReadHeaderTimeout: 10 * time.Second}
+	httpServer := &http.Server{Handler: r, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	svc.StartWorker()
+	var backfillWg sync.WaitGroup
 	// 启动后回填存量视频的播放副本转码（幂等，无待处理项即退出）。
-	go svc.BackfillPlaybackTranscodes()
+	backfillWg.Add(1)
+	go func() {
+		defer backfillWg.Done()
+		svc.BackfillPlaybackTranscodes()
+	}()
 	// 启动后为本地存储中尺寸未知的存量视频补探测宽高（有界、幂等；对象存储视频在短剧投送时按需修复）。
-	go svc.BackfillVideoResourceDimensions(ctx)
+	backfillWg.Add(1)
+	go func() {
+		defer backfillWg.Done()
+		svc.BackfillVideoResourceDimensions(ctx)
+	}()
 	status.markStarted()
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpServer.Serve(listener) }()
@@ -189,6 +203,16 @@ func run(ctx context.Context) error {
 	defer workerCancel()
 	if err := svc.StopWorker(workerCtx); err != nil {
 		shutdownFailures = append(shutdownFailures, fmt.Errorf("等待后台任务退出：%w", err))
+	}
+	backfillDone := make(chan struct{})
+	go func() {
+		backfillWg.Wait()
+		close(backfillDone)
+	}()
+	select {
+	case <-backfillDone:
+	case <-time.After(15 * time.Second):
+		slog.Warn("timed out waiting for startup backfill goroutines before closing database")
 	}
 	if err := errors.Join(shutdownFailures...); err != nil {
 		return err
@@ -271,8 +295,12 @@ func cors() (gin.HandlerFunc, error) {
 				return
 			}
 			if origin != "" {
-				c.Header("Access-Control-Allow-Origin", origin)
-				c.Header("Access-Control-Allow-Credentials", "true")
+				if policy.allowAny && !explicitOrSameOrigin(c, origin, policy) {
+					c.Header("Access-Control-Allow-Origin", "*")
+				} else {
+					c.Header("Access-Control-Allow-Origin", origin)
+					c.Header("Access-Control-Allow-Credentials", "true")
+				}
 				c.Header("Vary", "Origin, Access-Control-Request-Method, Access-Control-Request-Headers")
 			}
 		}
@@ -341,6 +369,11 @@ func normalizeCORSOrigin(raw string) (string, error) {
 		return "", fmt.Errorf("origin must not contain a path, query, or fragment")
 	}
 	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
+}
+
+func explicitOrSameOrigin(c *gin.Context, origin string, policy corsPolicy) bool {
+	strict := corsPolicy{origins: policy.origins, allowAny: false}
+	return allowedOriginWithPolicy(c, origin, strict)
 }
 
 func allowedOriginWithPolicy(c *gin.Context, origin string, policy corsPolicy) bool {

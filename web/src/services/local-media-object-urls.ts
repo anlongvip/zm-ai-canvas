@@ -17,15 +17,23 @@ export function peekLocalMediaObjectUrl(kind: "image" | "media", key: string) {
     return entries.get(`${getActiveUserScope()}:${kind}:${key}`)?.current || "";
 }
 
+const MAX_RETAINED_OBJECT_URL_VERSIONS = 4;
+
 export function storeLocalMediaObjectUrl(kind: "image" | "media", key: string, blob: Blob, session: MediaSession, options: { replace?: boolean; url?: string } = {}) {
     assertLocalMediaSession(session);
     const id = `${session.scope}:${kind}:${key}`;
     const previous = entries.get(id);
     if (previous && !options.replace) return previous.current;
     const url = options.url || URL.createObjectURL(blob);
-    // 旧地址可能仍在节点快照、撤销栈或播放器中。保留所有权，待明确删除/会话退出统一回收。
+    // 旧地址可能仍在节点快照、撤销栈或播放器中；保留最近若干版本，超限则回收最旧版本防止长会话泄漏。
     const versions = previous?.versions || new Set<string>();
     versions.add(url);
+    while (versions.size > MAX_RETAINED_OBJECT_URL_VERSIONS) {
+        const oldest = versions.values().next().value;
+        if (!oldest || oldest === url) break;
+        versions.delete(oldest);
+        URL.revokeObjectURL(oldest);
+    }
     entries.set(id, { current: url, versions });
     return url;
 }

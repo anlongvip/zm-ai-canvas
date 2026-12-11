@@ -571,6 +571,8 @@ func (s *Service) GenerateEcommerceAgent(ctx context.Context, userID string, req
 		latency int64
 	}
 	results := make(chan result, cfg.MaxConcurrent)
+	pageCtx, cancelPages := context.WithCancel(workCtx)
+	defer cancelPages()
 	next, active, done := 0, 0, 0
 	persisted := make([]bool, len(pages))
 	launch := func(index int) {
@@ -581,7 +583,7 @@ func (s *Service) GenerateEcommerceAgent(ctx context.Context, userID string, req
 			if cfg.Mode == "mock" {
 				page.URL = ecommerceagent.MockImage(page, analysis.Brief.Category)
 			} else {
-				data, upstreamURL, e := ecommerceImage(workCtx, cfg, runID, page.Prompt, page.AspectRatio, mime, reference, unit)
+				data, upstreamURL, e := ecommerceImage(pageCtx, cfg, runID, page.Prompt, page.AspectRatio, mime, reference, unit)
 				if e == nil {
 					page.URL, e = s.ecommerceAgentGeneratedURL(userID, data, upstreamURL, page.AspectRatio)
 				}
@@ -618,11 +620,21 @@ func (s *Service) GenerateEcommerceAgent(ctx context.Context, userID string, req
 			}
 			row := &model.EcommerceAgentPage{ID: newID(), RunID: runID, Index: page.Index, Role: page.Role, Title: page.Title, Headline: page.Headline, Prompt: page.Prompt, URL: page.URL, Status: status, Error: page.Error, Ratio: page.AspectRatio, NeedText: page.NeedText, LatencyMs: item.latency}
 			if saveErr := s.repo.SaveEcommerceAgentPage(userID, row); saveErr != nil {
+				cancelPages()
+				for active > 0 {
+					<-results
+					active--
+				}
 				return nil, saveErr
 			}
 			persisted[page.Index-1] = true
 			pages[page.Index-1] = page
 			if emitErr := emit(ecommerceagent.Event{Event: "iteration_completed", Data: map[string]any{"page": page, "progress": float64(done) / float64(len(pages))}}); emitErr != nil {
+				cancelPages()
+				for active > 0 {
+					<-results
+					active--
+				}
 				return nil, emitErr
 			}
 		}

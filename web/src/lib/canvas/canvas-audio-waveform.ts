@@ -1,6 +1,7 @@
 import { getCachedResourceBlob } from "@/services/resource-blob-cache";
 import { resolveAudioSource, type CanvasAudioSource } from "@/services/canvas-audio-playback";
 
+const MAX_WAVEFORM_CACHE_ENTRIES = 256;
 const waveformMemoryCache = new Map<string, number[]>();
 const waveformInFlight = new Map<string, Promise<number[]>>();
 
@@ -84,9 +85,7 @@ export async function loadAudioWaveform(source: CanvasAudioSource, barCount = AU
             arrayBuffer = await response.arrayBuffer();
         }
 
-        const AudioContextClass = typeof window !== "undefined"
-            ? (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)
-            : undefined;
+        const AudioContextClass = typeof window !== "undefined" ? window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext : undefined;
         if (!AudioContextClass) throw new Error("当前环境不支持 Web Audio API");
         const ctx = new AudioContextClass();
         let buffer: AudioBuffer;
@@ -98,6 +97,10 @@ export async function loadAudioWaveform(source: CanvasAudioSource, barCount = AU
             void ctx.close?.();
         }
         const peaks = computeWaveformPeaks(buffer, barCount);
+        if (waveformMemoryCache.size >= MAX_WAVEFORM_CACHE_ENTRIES) {
+            const oldestKey = waveformMemoryCache.keys().next().value;
+            if (oldestKey !== undefined) waveformMemoryCache.delete(oldestKey);
+        }
         waveformMemoryCache.set(key, peaks);
         return peaks;
     })().finally(() => {

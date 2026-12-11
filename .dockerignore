@@ -19,12 +19,14 @@ plugin-packages/official-payment-*/backend/provider
 plugin-packages/official-payment-*/backend/provider-linux-*
 plugin-packages/official-payment-*/backend/provider-darwin-*
 plugin-packages/official-payment-*/backend/provider-windows-*.exe
+backend/agent-runtime/pi/node_modules
 .serena
 .local
 web/.next
 web/dist
 web/node_modules
 web/out
+web/test
 *.log
 *.db
 *.sqlite

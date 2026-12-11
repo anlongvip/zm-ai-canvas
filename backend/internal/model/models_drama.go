@@ -274,7 +274,7 @@ type DramaTake struct {
 type DramaJob struct {
 	ID             string     `json:"id" gorm:"primaryKey;size:36"`
 	ProjectID      string     `json:"projectId" gorm:"size:36;index:idx_drama_jobs_project_status,priority:1"`
-	Status         string     `json:"status" gorm:"size:16;index:idx_drama_jobs_project_status,priority:2"`
+	Status         string     `json:"status" gorm:"size:16;index:idx_drama_jobs_project_status,priority:2;index:idx_drama_jobs_status_updated,priority:1"`
 	Kind           string     `json:"kind" gorm:"size:16"`
 	EpisodeID      string     `json:"episodeId,omitempty" gorm:"index;size:36"`
 	ShotID         string     `json:"shotId,omitempty" gorm:"index;size:36"`
@@ -295,5 +295,5 @@ type DramaJob struct {
 	StartedAt        *time.Time `json:"startedAt,omitempty"`
 	FinishedAt       *time.Time `json:"finishedAt,omitempty"`
 	CreatedAt        time.Time  `json:"createdAt"`
-	UpdatedAt        time.Time  `json:"updatedAt"`
+	UpdatedAt        time.Time  `json:"updatedAt" gorm:"index:idx_drama_jobs_status_updated,priority:2"`
 }

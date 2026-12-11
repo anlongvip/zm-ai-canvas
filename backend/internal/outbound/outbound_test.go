@@ -65,6 +65,18 @@ func TestOutboundHTTPClientWithProxyFallsBackForEmptyURL(t *testing.T) {
 	}
 }
 
+func TestOutboundHTTPClientWithProxyReusesCachedTransport(t *testing.T) {
+	first := OutboundHTTPClientWithProxy(time.Second, "http://127.0.0.1:18080")
+	second := OutboundHTTPClientWithProxy(5*time.Second, "http://127.0.0.1:18080")
+	if first.Transport == nil || first.Transport != second.Transport {
+		t.Fatal("identical proxy URLs should reuse the same cached http.Transport")
+	}
+	other := OutboundHTTPClientWithProxy(time.Second, "http://127.0.0.1:18081")
+	if other.Transport == nil || other.Transport == first.Transport {
+		t.Fatal("different proxy URLs should not share the same transport")
+	}
+}
+
 func TestNormalizeOutboundHeadersAllowsCustomUserAgent(t *testing.T) {
 	headers, err := NormalizeOutboundHeaders([]OutboundHeader{{Name: "user-agent", Value: "Custom Gateway/2.0"}, {Name: "X-Gateway-Tenant", Value: "tenant-a"}})
 	if err != nil {

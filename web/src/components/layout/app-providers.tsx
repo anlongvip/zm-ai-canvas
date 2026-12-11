@@ -1,19 +1,10 @@
 import type { ReactNode } from "react";
-import { Suspense, useEffect, useLayoutEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import type { Locale as AntdLocale } from "antd/es/locale";
-import deDE from "antd/locale/de_DE";
-import enUS from "antd/locale/en_US";
-import frFR from "antd/locale/fr_FR";
-import jaJP from "antd/locale/ja_JP";
-import koKR from "antd/locale/ko_KR";
 import zhCN from "antd/locale/zh_CN";
 import dayjs from "dayjs";
-import "dayjs/locale/de";
-import "dayjs/locale/fr";
-import "dayjs/locale/ja";
-import "dayjs/locale/ko";
 import "dayjs/locale/zh-cn";
 import { I18nextProvider, useTranslation } from "react-i18next";
 
@@ -35,9 +26,33 @@ import { useLocaleStore } from "@/stores/use-locale-store";
 import { useEffectiveSkin } from "@/stores/use-appearance-preferences-store";
 import { applyThemePackCanvas } from "@/themes/apply";
 
-// antd 组件内置文案与 dayjs 日期格式随界面语言切换。
-const ANTD_LOCALES: Record<AppLocale, AntdLocale> = { "zh-CN": zhCN, "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
+// antd 组件内置文案与 dayjs 日期格式随界面语言按需加载，默认仅内联 zh-CN。
 const DAYJS_LOCALES: Record<AppLocale, string> = { "zh-CN": "zh-cn", "en-US": "en", "fr-FR": "fr", "de-DE": "de", "ja-JP": "ja", "ko-KR": "ko" };
+
+async function loadVendorLocale(locale: AppLocale): Promise<AntdLocale> {
+    switch (locale) {
+        case "zh-CN":
+            return zhCN;
+        case "en-US":
+            return (await import("antd/locale/en_US")).default;
+        case "fr-FR": {
+            const [antdLocale] = await Promise.all([import("antd/locale/fr_FR"), import("dayjs/locale/fr")]);
+            return antdLocale.default;
+        }
+        case "de-DE": {
+            const [antdLocale] = await Promise.all([import("antd/locale/de_DE"), import("dayjs/locale/de")]);
+            return antdLocale.default;
+        }
+        case "ja-JP": {
+            const [antdLocale] = await Promise.all([import("antd/locale/ja_JP"), import("dayjs/locale/ja")]);
+            return antdLocale.default;
+        }
+        case "ko-KR": {
+            const [antdLocale] = await Promise.all([import("antd/locale/ko_KR"), import("dayjs/locale/ko")]);
+            return antdLocale.default;
+        }
+    }
+}
 
 const ClientRootInit = preloadableLazy<{ children: ReactNode }>(() => import("@/components/layout/client-root-init").then((module) => ({ default: module.ClientRootInit })));
 
@@ -58,6 +73,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const appearance = useAppearanceStore((state) => state.appearance);
     const skin = useEffectiveSkin();
     const locale = useLocaleStore((state) => state.locale);
+    const [antdLocale, setAntdLocale] = useState<AntdLocale>(zhCN);
+    const antTheme = useMemo(() => getAntThemeConfig(dark, skin), [dark, skin]);
+    const lastAppearanceRefreshRef = useRef(0);
 
     useEffect(() => {
         const root = document.documentElement;
@@ -74,7 +92,24 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
     useLayoutEffect(() => {
         document.documentElement.lang = locale;
-        dayjs.locale(DAYJS_LOCALES[locale]);
+        if (locale === "zh-CN") {
+            setAntdLocale(zhCN);
+            dayjs.locale(DAYJS_LOCALES[locale]);
+            return;
+        }
+        let cancelled = false;
+        void loadVendorLocale(locale)
+            .then((loaded) => {
+                if (cancelled) return;
+                setAntdLocale(loaded);
+                dayjs.locale(DAYJS_LOCALES[locale]);
+            })
+            .catch(() => {
+                if (!cancelled) dayjs.locale(DAYJS_LOCALES[locale]);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [locale]);
 
     useLayoutEffect(() => {
@@ -93,7 +128,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (isolateDevRepro) return;
         const refresh = () => {
-            if (document.visibilityState === "visible") void refreshPublicAppearance();
+            if (document.visibilityState !== "visible") return;
+            const now = Date.now();
+            if (now - lastAppearanceRefreshRef.current < 1500) return;
+            lastAppearanceRefreshRef.current = now;
+            void refreshPublicAppearance();
         };
         window.addEventListener("focus", refresh);
         document.addEventListener("visibilitychange", refresh);
@@ -107,7 +146,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         // 两个汉字的按钮（取消、确定）不再被 antd 拉开字距，与其他按钮的文字节奏一致。
         // I18nextProvider 放在最外层，antd 浮层与懒加载模块都能取到同一实例。
         <I18nextProvider i18n={i18n}>
-            <ConfigProvider locale={ANTD_LOCALES[locale]} theme={getAntThemeConfig(dark, skin)} wave={{ disabled: true }} button={{ autoInsertSpace: false }}>
+            <ConfigProvider locale={antdLocale} theme={antTheme} wave={{ disabled: true }} button={{ autoInsertSpace: false }}>
                 <AppFeedbackProvider>
                     <QueryClientProvider client={appQueryClient}>
                         {isolateDevRepro ? (

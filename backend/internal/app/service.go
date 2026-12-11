@@ -37,6 +37,7 @@ type Service struct {
 	redeemBatchMu            sync.Mutex
 	billingAutoRefund        billingAutoRefundScan
 	storageMu                sync.Mutex
+	taskStorageShards        [taskStorageLockShardCount]sync.Mutex
 	storageTestMu            sync.Mutex
 	workerRuntimeMu          sync.Mutex
 	agentSchedulerMu         sync.Mutex
@@ -167,7 +168,10 @@ func newService(repo *repository.Repository, dataDir string) *Service {
 	canvasRealtime := canvas.NewRealtimeHub(coordinator.Redis())
 	repo = repo.WithCanvasChangeNotifier(canvasRealtime.Changed)
 	pluginRuntime, pluginRuntimeErr := newPluginRuntime(dataDir)
-	paymentRegistry, _ := payment.NewRegistry()
+	paymentRegistry, paymentErr := payment.NewRegistry()
+	if paymentErr != nil {
+		slog.Warn("default payment registry init failed", "error", paymentErr)
+	}
 	if pluginRuntime != nil {
 		if dynamic := pluginRuntime.paymentRegistrySnapshot(); dynamic != nil {
 			paymentRegistry = dynamic
@@ -221,7 +225,7 @@ func (s *Service) StartWorker() {
 	s.startInspirationFeedWorker()
 	s.startConsumptionReportWorker()
 	s.startFeishuFeedbackWorker()
-	go s.syncAgentSessionLimit()
+	s.runWorkerLoop(func(context.Context) { s.syncAgentSessionLimit() })
 	s.runWorkerLoop(func(ctx context.Context) {
 		ticker := time.NewTicker(3 * time.Second)
 		defer ticker.Stop()

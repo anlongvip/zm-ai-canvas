@@ -2454,7 +2454,7 @@ func (s *Service) persistDramaTask(job *model.DramaJob, task *model.Task, order 
 	}
 	// 任务与计费预留、作业绑定在同一事务中提交，提交前不会唤醒 dispatcher。绑定只在作业仍是派发前
 	// 读到的状态时生效；期间被取消或重试则整笔回滚，不留下已扣费却没人认领的任务。
-	s.storageMu.Lock()
+	unlock := s.lockUserTaskStorage(task.UserID)
 	err = s.repo.Transaction(func(repo *repository.Repository) error {
 		if !job.RunWhilePaused {
 			status, err := repo.DramaProductionStatusForUpdate(job.ProjectID)
@@ -2470,7 +2470,7 @@ func (s *Service) persistDramaTask(job *model.DramaJob, task *model.Task, order 
 		}
 		return bindDramaRunningTask(repo, job, task.ID)
 	})
-	s.storageMu.Unlock()
+	unlock()
 	if errors.Is(err, repository.ErrActiveTaskLimit) {
 		return nil, BadAuthRequest(fmt.Sprintf("同时排队或运行的任务最多 %d 个，请等待已有任务完成", policy.Task.ActiveTaskLimit))
 	}

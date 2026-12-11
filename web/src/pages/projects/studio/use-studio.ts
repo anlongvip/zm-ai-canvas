@@ -21,6 +21,7 @@ export function useDramaSummary(projectId: string) {
             const queuedRewrite = data?.jobCounts.queued && data.episodes.some((episode) => episode.rewriteReviewRequired && (episode.stage === "script" || episode.stage === "prompts"));
             return dramaIsWorking(data) || queuedRewrite ? 3_000 : 20_000;
         },
+        refetchIntervalInBackground: false,
         refetchOnWindowFocus: true,
     });
 }
