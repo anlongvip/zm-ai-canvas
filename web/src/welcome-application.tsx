@@ -3,22 +3,30 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { getWelcomeAvailability } from "@/services/api/welcome";
 import WelcomePage from "@/pages/welcome";
-import { translate } from "@/i18n";
+import { currentLocale, ensureLocaleBundle, translate } from "@/i18n";
 import { installSiteTrafficCollector } from "@/services/site-traffic";
 
 let disposeTraffic: (() => void) | undefined;
 let disposed = false;
-if (import.meta.hot) import.meta.hot.dispose(() => { disposed = true; disposeTraffic?.(); });
+if (import.meta.hot)
+    import.meta.hot.dispose(() => {
+        disposed = true;
+        disposeTraffic?.();
+    });
 
 async function renderWelcome() {
     try {
-        const { welcomeEnabled } = await getWelcomeAvailability();
+        const [{ welcomeEnabled }] = await Promise.all([getWelcomeAvailability(), ensureLocaleBundle(currentLocale()).catch(() => undefined)]);
         if (disposed) return;
         if (welcomeEnabled !== true) {
             window.location.replace("/");
             return;
         }
-        createRoot(document.getElementById("root")!).render(<StrictMode><WelcomePage /></StrictMode>);
+        createRoot(document.getElementById("root")!).render(
+            <StrictMode>
+                <WelcomePage />
+            </StrictMode>,
+        );
         disposeTraffic = installSiteTrafficCollector();
     } catch (error) {
         if (disposed) return;

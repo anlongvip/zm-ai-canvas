@@ -25,6 +25,11 @@ void i18n.use(initReactI18next).init({
     interpolation: { escapeValue: false },
 });
 
+/** 指定语言的翻译目录是否已在内存中就绪（zh-CN 始终同步就绪）。 */
+export function isLocaleBundleLoaded(locale: AppLocale): boolean {
+    return loadedLocales.has(locale);
+}
+
 /** 确保指定语言的翻译目录已加载进 i18next；zh-CN 同步就绪，无需网络请求。 */
 export function ensureLocaleBundle(locale: AppLocale): Promise<void> {
     if (loadedLocales.has(locale)) return Promise.resolve();
